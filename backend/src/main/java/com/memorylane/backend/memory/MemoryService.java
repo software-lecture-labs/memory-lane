@@ -32,6 +32,15 @@ import java.util.UUID;
  */
 @Service
 public class MemoryService {
+    // Parameter names; the field names are also the columns and the keys of the request hash.
+    private static final String OWNER = "owner";
+    private static final String MEMORY = "memory";
+    private static final String TITLE = "title";
+    private static final String DESCRIPTION = "description";
+    private static final String CATEGORY = "category";
+    private static final String LATITUDE = "latitude";
+    private static final String LONGITUDE = "longitude";
+
     private static final String SUMMARY = """
             SELECT m.*, (SELECT count(*) FROM photos WHERE memory_id = m.id) AS photo_count,
                 (SELECT id FROM photos WHERE memory_id = m.id ORDER BY position LIMIT 1) AS cover_photo_id
@@ -80,11 +89,11 @@ public class MemoryService {
                     description, memory_date, category, mood, latitude, longitude)
                 VALUES (:owner, :key, :hash, :title, :description, :day, :category, :mood, :latitude, :longitude)
                 ON CONFLICT (owner_id, client_request_id) DO NOTHING RETURNING id
-                """).param("owner", owner).param("key", key).param("hash", hash)
-                .param("title", input.title()).param("description", input.description())
-                .param("day", input.memoryDate()).param("category", input.category()).param("mood", input.emotion())
-                .param("latitude", input.location() == null ? null : input.location().latitude())
-                .param("longitude", input.location() == null ? null : input.location().longitude())
+                """).param(OWNER, owner).param("key", key).param("hash", hash)
+                .param(TITLE, input.title()).param(DESCRIPTION, input.description())
+                .param("day", input.memoryDate()).param(CATEGORY, input.category()).param("mood", input.emotion())
+                .param(LATITUDE, input.location() == null ? null : input.location().latitude())
+                .param(LONGITUDE, input.location() == null ? null : input.location().longitude())
                 .query(UUID.class).optional();
 
         // The key of a deleted memory is retired (V6): a late retry must not bring the memory back.
@@ -93,11 +102,11 @@ public class MemoryService {
         boolean retired = jdbc.sql("""
                 SELECT EXISTS (SELECT 1 FROM retired_request_keys
                                WHERE owner_id = :owner AND scope = 'MEMORY_CREATE' AND request_key = :key)
-                """).param("owner", owner).param("key", key).query(Boolean.class).single();
+                """).param(OWNER, owner).param("key", key).query(Boolean.class).single();
         if (retired) throw new IdempotencyKeyRetired();
 
         return jdbc.sql(SUMMARY + " AND m.client_request_id = :key FOR SHARE OF m")
-                .param("owner", owner).param("key", key)
+                .param(OWNER, owner).param("key", key)
                 .query((row, number) -> {
                     if (!hash.equals(row.getString("client_request_sha256"))) {
                         throw new IdempotencyConflict();
@@ -119,18 +128,18 @@ public class MemoryService {
         // time either finishes first and its photo is deleted here, or waits and then gets 404.
         guard.lockMemory(owner, memoryId);
         List<String> files = jdbc.sql("SELECT storage_key FROM photos WHERE memory_id = :memory")
-                .param("memory", memoryId).query(String.class).list();
+                .param(MEMORY, memoryId).query(String.class).list();
         fileCleanup.deleteAfterCommit(files);
         // Foreign keys are ON DELETE RESTRICT, so the photos go first (ADR-0002).
-        jdbc.sql("DELETE FROM photos WHERE memory_id = :memory").param("memory", memoryId).update();
+        jdbc.sql("DELETE FROM photos WHERE memory_id = :memory").param(MEMORY, memoryId).update();
         // The memory's create key is retired in the same transaction (V6): a late retry gets 409
         // instead of bringing the memory back, and a delete that rolls back retires nothing.
         jdbc.sql("""
                 INSERT INTO retired_request_keys (owner_id, scope, request_key)
                 SELECT owner_id, 'MEMORY_CREATE', client_request_id FROM memories WHERE id = :memory
                 ON CONFLICT DO NOTHING
-                """).param("memory", memoryId).update();
-        jdbc.sql("DELETE FROM memories WHERE id = :memory").param("memory", memoryId).update();
+                """).param(MEMORY, memoryId).update();
+        jdbc.sql("DELETE FROM memories WHERE id = :memory").param(MEMORY, memoryId).update();
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -176,11 +185,11 @@ public class MemoryService {
                     category = :category, mood = :mood, latitude = :latitude, longitude = :longitude,
                     version = version + 1, updated_at = now()
                 WHERE id = :id AND owner_id = :owner AND version = :version
-                """).param("title", input.title()).param("description", input.description())
-                .param("day", input.memoryDate()).param("category", input.category()).param("mood", input.emotion())
-                .param("latitude", input.location() == null ? null : input.location().latitude())
-                .param("longitude", input.location() == null ? null : input.location().longitude())
-                .param("id", id).param("owner", owner).param("version", version)
+                """).param(TITLE, input.title()).param(DESCRIPTION, input.description())
+                .param("day", input.memoryDate()).param(CATEGORY, input.category()).param("mood", input.emotion())
+                .param(LATITUDE, input.location() == null ? null : input.location().latitude())
+                .param(LONGITUDE, input.location() == null ? null : input.location().longitude())
+                .param("id", id).param(OWNER, owner).param("version", version)
                 .update();
         if (updated != 1) throw new MemoryPrecondition.Modified();
         return load(owner, id);
@@ -189,14 +198,14 @@ public class MemoryService {
     private Found load(UUID owner, UUID id) {
         record Row(Summary summary, long version) {}
         Row memory = jdbc.sql(SUMMARY + " AND m.id = :id")
-                .param("owner", owner).param("id", id)
+                .param(OWNER, owner).param("id", id)
                 .query((row, number) -> new Row(summary(row), row.getLong("version")))
                 .single();
         return new Found(memory.summary(), photos(id), memory.version());
     }
 
     private JdbcClient.StatementSpec filtered(String sql, String order, UUID owner, String query, String category) {
-        return jdbc.sql(sql + FILTER + order).param("owner", owner).param("q", query).param("category", category);
+        return jdbc.sql(sql + FILTER + order).param(OWNER, owner).param("q", query).param(CATEGORY, category);
     }
 
     private List<Photo> photos(UUID memoryId) {
@@ -210,11 +219,11 @@ public class MemoryService {
     }
 
     private static Summary summary(ResultSet row) throws SQLException {
-        Double latitude = row.getObject("latitude", Double.class);
-        var location = latitude == null ? null : new MemoryInput.Location(latitude, row.getDouble("longitude"));
-        return new Summary(row.getObject("id", UUID.class), row.getString("title"),
-                java.util.Objects.toString(row.getString("description"), ""), row.getObject("memory_date", LocalDate.class),
-                row.getString("category"), row.getString("mood"), location,
+        Double latitude = row.getObject(LATITUDE, Double.class);
+        var location = latitude == null ? null : new MemoryInput.Location(latitude, row.getDouble(LONGITUDE));
+        return new Summary(row.getObject("id", UUID.class), row.getString(TITLE),
+                java.util.Objects.toString(row.getString(DESCRIPTION), ""), row.getObject("memory_date", LocalDate.class),
+                row.getString(CATEGORY), row.getString("mood"), location,
                 instant(row, "created_at"), instant(row, "updated_at"),
                 row.getLong("photo_count"), row.getObject("cover_photo_id", UUID.class));
     }
@@ -228,19 +237,19 @@ public class MemoryService {
             var bytes = new ByteArrayOutputStream();
             try (JsonGenerator json = HASH_JSON.createGenerator(bytes)) {
                 json.writeStartObject();
-                json.writeStringProperty("title", input.title());
-                json.writeStringProperty("description", input.description());
+                json.writeStringProperty(TITLE, input.title());
+                json.writeStringProperty(DESCRIPTION, input.description());
                 json.writeStringProperty("memoryDate", input.memoryDate().toString());
-                json.writeStringProperty("category", input.category());
+                json.writeStringProperty(CATEGORY, input.category());
                 if (input.emotion() == null) json.writeNullProperty("emotion");
                 else json.writeStringProperty("emotion", input.emotion());
                 if (input.location() == null) {
                     json.writeNullProperty("location");
                 } else {
                     json.writeObjectPropertyStart("location");
-                    json.writeName("latitude");
+                    json.writeName(LATITUDE);
                     json.writeNumber(BigDecimal.valueOf(input.location().latitude()).stripTrailingZeros().toPlainString());
-                    json.writeName("longitude");
+                    json.writeName(LONGITUDE);
                     json.writeNumber(BigDecimal.valueOf(input.location().longitude()).stripTrailingZeros().toPlainString());
                     json.writeEndObject();
                 }
