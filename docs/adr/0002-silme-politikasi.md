@@ -1,8 +1,8 @@
 # ADR-0002: Silme politikası
 
 - Durum: Kabul edildi
-- Tarih: 2026-10-24
-- İlgili kart: ML-04 (inceleme notu), entity ve silme servisleri yazılmadan önce
+- Tarih: 2026-10-24, güncelleme 2026-11-28 (emekli anahtarlar, V6)
+- İlgili kartlar: ML-04 (inceleme notu), ML-13 (anı silme)
 
 ## Bağlam
 
@@ -29,5 +29,5 @@ Seçenek 3 uygulanır.
 
 - Silme servisleri bağımlı kayıtları doğru sırayla silmek zorundadır; yanlış sıra `RESTRICT` hatasıyla yakalanır ve testte görünür.
 - Rollback testi (proje dokümanındaki kasıtlı hata senaryosu) tüm silme adımlarını kapsayabilir.
-- Kalıcı silme, anı ve fotoğrafın tekrar deneme anahtarlarını (`client_request_id`, `client_photo_id`) da siler. API sözleşmesi (ML-03) silinmiş kaynağın anahtarı tekrar gelirse yeni kayıt oluşturmayıp 409 `IDEMPOTENCY_KEY_RETIRED` döndürmeyi istediği için, ilgili özellik geliştirilirken emekli anahtarlar ayrı bir tabloda tutulmalıdır. Bu tablo içerik değil yalnızca kullanıcı kimliği, kapsam ve anahtarı saklar; hesap silmede kullanıcının diğer kayıtlarıyla aynı transaction'da silinir.
+- Kalıcı silme, anı ve fotoğrafın tekrar deneme anahtarlarını (`client_request_id`, `client_photo_id`) da siler. API sözleşmesi (ML-03) silinmiş kaynağın anahtarı tekrar gelirse yeni kayıt oluşturmayıp 409 `IDEMPOTENCY_KEY_RETIRED` döndürmeyi ister. Anılar için bu, V6'daki `retired_request_keys` tablosuyla uygulanmıştır: tablo içerik değil yalnız sahip, kapsam (`MEMORY_CREATE`) ve anahtarı saklar; anı oluşturma, emekli bir anahtarla gelen isteği 409 ile reddeder. Fotoğraf silme ucu henüz yoktur; eklendiğinde fotoğraf anahtarları aynı tabloya yeni bir kapsamla yazılır.
 - Geri alma (çöp kutusu) özelliği istenirse bu karar yeni bir ADR ile yeniden değerlendirilir.
