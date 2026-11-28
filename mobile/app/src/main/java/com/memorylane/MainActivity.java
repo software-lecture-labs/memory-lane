@@ -65,6 +65,6 @@ public class MainActivity extends AppCompatActivity {
         int id = destination.getId();
         return id == R.id.loginFragment || id == R.id.registerFragment || id == R.id.memoryCreateFragment
                 || id == R.id.memoryDetailFragment || id == R.id.memoryPhotoViewerFragment
-                || id == R.id.memoryEditFragment;
+                || id == R.id.memoryEditFragment || id == R.id.memoryLocationPickerFragment;
     }
 }
