@@ -1,5 +1,6 @@
 package com.memorylane.feature.memories.ui;
 
+import android.app.Dialog;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -9,6 +10,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.lifecycle.ViewModelProvider;
 
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
 import com.memorylane.R;
 import com.memorylane.core.di.AppContainer;
@@ -54,6 +57,20 @@ public class MemoryDeleteSheet extends BottomSheetDialogFragment {
         MemoryDeleteSheet sheet = new MemoryDeleteSheet();
         sheet.setArguments(arguments);
         return sheet;
+    }
+
+    /**
+     * Opens fully, never half way: on a short screen the collapsed panel hid "Vazgeç" below the edge
+     * and put "Anıyı Sil" under the system bar. For an action that cannot be undone, the way out
+     * must be visible without dragging.
+     */
+    @NonNull
+    @Override
+    public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
+        BottomSheetDialog dialog = (BottomSheetDialog) super.onCreateDialog(savedInstanceState);
+        dialog.getBehavior().setSkipCollapsed(true);
+        dialog.getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
+        return dialog;
     }
 
     @Override
