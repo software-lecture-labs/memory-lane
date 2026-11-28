@@ -40,11 +40,11 @@ Her adımın sonucu ekranda görüldü ve gerektiğinde veritabanından ayrıca 
 
 ## Hata listesi
 
-Kritik hata bulunmadı: senaryonun hiçbir adımı engellenmedi, veri kaybı ve çökme görülmedi. Bir orta önemde hata ML-21 testleri yazılırken bulundu ve düzeltmesi gönderildi; diğer kusurlar görseldir. Sıra, önce orta önemdeki hata, sonra görsel kusurlar ve ML-21 ile sonraki kartlar olacak şekilde önerilmiştir.
+Kritik hata bulunmadı: senaryonun hiçbir adımı engellenmedi, veri kaybı ve çökme görülmedi. Bir orta önemde hata demodan sonra tarih kontrolü incelenirken bulundu ve düzeltmesi gönderildi; diğer kusurlar görseldir. Sıra, önce orta önemdeki hata, sonra görsel kusurlar ve ML-21 ile sonraki kartlar olacak şekilde önerilmiştir.
 
 | Sıra | Kusur | Önem | Sahip |
 | --- | --- | --- | --- |
-| 1 | Türkiye'de 00:00–03:00 arasında bugünün tarihiyle anı oluşturma ve düzenleme "Anı tarihi gelecekte olamaz." ile reddediliyor: backend bugünü sözleşmedeki `Europe/Istanbul` yerine UTC'ye göre hesaplıyor. 29.11.2026 00:23'te main'de canlı olarak görüldü. Düzeltme: `fix/ML-21-istanbul-bugun`. | Orta | K1 Yağmur (anı oluşturma) |
+| 1 | Türkiye'de 00:00–03:00 arasında bugünün tarihiyle anı oluşturma ve düzenleme "Anı tarihi gelecekte olamaz." ile reddediliyor: backend bugünü sözleşmedeki `Europe/Istanbul` yerine UTC'ye göre hesaplıyor. 29.11.2026 00:23'te main'de canlı olarak görüldü. Düzeltme: `fix/ani-tarihi-istanbul-gunu`. | Orta | K1 Yağmur (anı oluşturma) |
 | 2 | Silme panelindeki 64dp kapak fotoğrafı yaprak biçiminde kırpılıyor: liste kartları için yazılmış 40dp köşe yarıçapı, yarısı 32dp olan görünüme uygulanıyor. | Düşük | K4 Esma (ML-13 mobil) |
 | 3 | Listenin sonundaki "Geçmişin güzellikleri burada korunuyor" yazısı "Anı Ekle" düğmesi ve alt menünün altında kalıyor; listenin altında boşluk yok. | Düşük | K3 Dilan (liste ekranı) |
 | 4 | Haritada MapLibre bilgi simgesi logonun üstüne biniyor; yakınlaştırma düğmelerinin ve önizleme kartındaki ok düğmesinin gölgesi köşeli kesiliyor. | Düşük | K4 Esma (ML-16) |
