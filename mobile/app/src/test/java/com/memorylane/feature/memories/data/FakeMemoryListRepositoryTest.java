@@ -20,18 +20,20 @@ public class FakeMemoryListRepositoryTest {
 
     @Test
     public void recordsEachRequestUntilAnswered() {
-        repository.list("Bearer a", 0, results::add);
-        repository.list("Bearer a", 1, results::add);
+        repository.list("Bearer a", 0, null, null, results::add);
+        repository.list("Bearer a", 1, "sahil", "TRAVEL", results::add);
 
         assertEquals(2, repository.requests.size());
         assertEquals("Bearer a", repository.last().authorization);
         assertEquals(1, repository.last().page);
+        assertEquals("sahil", repository.last().query);
+        assertEquals("TRAVEL", repository.last().category);
         assertTrue(results.isEmpty());
     }
 
     @Test
     public void successDeliversThePage() {
-        repository.list("Bearer a", 0, results::add);
+        repository.list("Bearer a", 0, null, null, results::add);
         repository.last().succeed(FakeMemoryListRepository.sampleMemories(), true);
 
         assertEquals(1, results.size());
@@ -43,7 +45,7 @@ public class FakeMemoryListRepositoryTest {
     @Test
     public void failureDeliversTheError() {
         ApiError failure = ApiError.network();
-        repository.list("Bearer a", 0, results::add);
+        repository.list("Bearer a", 0, null, null, results::add);
         repository.last().fail(failure);
 
         assertSame(failure, results.get(0).getError());
@@ -51,7 +53,7 @@ public class FakeMemoryListRepositoryTest {
 
     @Test
     public void cancelledRequestIsNeverAnswered() {
-        repository.list("Bearer a", 0, results::add).cancel();
+        repository.list("Bearer a", 0, null, null, results::add).cancel();
         repository.last().succeed(FakeMemoryListRepository.sampleMemories(), false);
 
         assertTrue(repository.last().isCancelled());
@@ -60,7 +62,7 @@ public class FakeMemoryListRepositoryTest {
 
     @Test
     public void aRequestIsAnsweredAtMostOnce() {
-        repository.list("Bearer a", 0, results::add);
+        repository.list("Bearer a", 0, null, null, results::add);
         repository.last().succeed(List.of(), false);
 
         assertThrows(AssertionError.class, () -> repository.last().fail(ApiError.network()));

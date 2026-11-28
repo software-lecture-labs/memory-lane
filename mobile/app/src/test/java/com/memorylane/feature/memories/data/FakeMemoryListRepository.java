@@ -18,8 +18,9 @@ public final class FakeMemoryListRepository implements MemoryListRepository {
     public final List<Request> requests = new ArrayList<>();
 
     @Override
-    public Cancellable list(String authorization, int page, ResultCallback<MemoryApi.Page> callback) {
-        Request request = new Request(authorization, page, callback);
+    public Cancellable list(String authorization, int page, String query, String category,
+                            ResultCallback<MemoryApi.Page> callback) {
+        Request request = new Request(authorization, page, query, category, callback);
         requests.add(request);
         return () -> request.cancelled = true;
     }
@@ -42,13 +43,19 @@ public final class FakeMemoryListRepository implements MemoryListRepository {
     public static final class Request {
         public final String authorization;
         public final int page;
+        /** Search term and category code exactly as the caller passed them; null is no filter. */
+        public final String query;
+        public final String category;
         private final ResultCallback<MemoryApi.Page> callback;
         private boolean cancelled;
         private boolean answered;
 
-        private Request(String authorization, int page, ResultCallback<MemoryApi.Page> callback) {
+        private Request(String authorization, int page, String query, String category,
+                        ResultCallback<MemoryApi.Page> callback) {
             this.authorization = authorization;
             this.page = page;
+            this.query = query;
+            this.category = category;
             this.callback = callback;
         }
 

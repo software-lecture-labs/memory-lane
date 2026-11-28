@@ -23,8 +23,14 @@ public final class MemoryRepository implements MemoryListRepository, MemoryCreat
     }
 
     @Override
-    public Cancellable list(String authorization, int page, ResultCallback<MemoryApi.Page> callback) {
-        return caller.enqueue(api.list(authorization, page), callback);
+    public Cancellable list(String authorization, int page, String query, String category,
+                            ResultCallback<MemoryApi.Page> callback) {
+        return caller.enqueue(api.list(authorization, page, blankToNull(query), blankToNull(category)), callback);
+    }
+
+    /** A blank filter is no filter: it is left out of the URL instead of being sent empty. */
+    private static String blankToNull(String value) {
+        return value == null || value.trim().isEmpty() ? null : value;
     }
 
     @Override
