@@ -8,5 +8,7 @@
     <string name="profile_email_label">E-posta</string>
     <string name="profile_session_value">Bu cihazda açık. Uygulama kapanınca yeniden giriş istenir.</string>
     <string name="profile_server_retry">Tekrar denemek için dokun.</string>
+    <string name="profile_server_unreachable">Sunucuya ulaşılamıyor</string>
+    <string name="profile_database_unreachable">Veritabanına ulaşılamıyor</string>
     <string name="profile_version_label">Sürüm</string>
 </resources>
