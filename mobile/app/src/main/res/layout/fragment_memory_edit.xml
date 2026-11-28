@@ -134,6 +134,15 @@
                                 android:textColor="@color/ml_plum_muted"
                                 tools:text="28 Ekim 2026 · Gezi" />
 
+                            <!-- ML-15: the location is editable, so a conflicting version may differ only here. -->
+                            <TextView
+                                android:id="@+id/edit_latest_location"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:textAppearance="@style/TextAppearance.MemoryLane.Label"
+                                android:textColor="@color/ml_plum_muted"
+                                tools:text="Konum: 41,0082° K, 28,9784° D" />
+
                             <TextView
                                 android:id="@+id/edit_latest_note"
                                 android:layout_width="match_parent"

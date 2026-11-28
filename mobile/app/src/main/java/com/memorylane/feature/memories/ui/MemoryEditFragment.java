@@ -191,10 +191,7 @@ public class MemoryEditFragment extends Fragment {
         writingForm = false;
 
         MemoryApi.Location location = state.getLocation();
-        binding.editLocationValue.setText(location == null ? getString(R.string.memory_location_none)
-                : MemoryLabels.coordinates(location,
-                        getString(R.string.memory_direction_north), getString(R.string.memory_direction_south),
-                        getString(R.string.memory_direction_east), getString(R.string.memory_direction_west)));
+        binding.editLocationValue.setText(locationText(location));
         binding.editLocationRemove.setVisibility(location == null ? View.GONE : View.VISIBLE);
 
         ApiError saveError = state.getSaveError();
@@ -248,6 +245,8 @@ public class MemoryEditFragment extends Fragment {
             String when = day == null ? "" : dateFormat.format(day);
             binding.editLatestMeta.setText(category == MemoryLabels.NONE ? when
                     : getString(R.string.memory_edit_latest_meta, when, getString(category)));
+            binding.editLatestLocation.setText(getString(R.string.memory_edit_latest_location,
+                    locationText(latest.location())));
             String note = latest.description();
             boolean hasNote = note != null && !note.trim().isEmpty();
             binding.editLatestNote.setText(hasNote ? note : null);
@@ -293,6 +292,14 @@ public class MemoryEditFragment extends Fragment {
     /** NOT_FOUND: the detail behind is gone too, so return straight to the list. */
     private void backToList() {
         NavHostFragment.findNavController(this).popBackStack(R.id.memoriesFragment, false);
+    }
+
+    /** Coordinates as on the detail screen, or "Konum eklenmedi"; the form and the conflict card agree. */
+    private String locationText(@Nullable MemoryApi.Location location) {
+        return location == null ? getString(R.string.memory_location_none)
+                : MemoryLabels.coordinates(location,
+                        getString(R.string.memory_direction_north), getString(R.string.memory_direction_south),
+                        getString(R.string.memory_direction_east), getString(R.string.memory_direction_west));
     }
 
     /** Opens the map picker (ML-15) on the draft's location. */
