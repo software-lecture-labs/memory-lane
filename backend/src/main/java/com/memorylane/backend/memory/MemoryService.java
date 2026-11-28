@@ -87,6 +87,15 @@ public class MemoryService {
                 .param("longitude", input.location() == null ? null : input.location().longitude())
                 .query(UUID.class).optional();
 
+        // The key of a deleted memory is retired (V6): a late retry must not bring the memory back.
+        // Checked after the insert, so a delete that committed while this insert waited on the same
+        // key is seen too; the exception rolls the insert back.
+        boolean retired = jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM retired_request_keys
+                               WHERE owner_id = :owner AND scope = 'MEMORY_CREATE' AND request_key = :key)
+                """).param("owner", owner).param("key", key).query(Boolean.class).single();
+        if (retired) throw new IdempotencyKeyRetired();
+
         return jdbc.sql(SUMMARY + " AND m.client_request_id = :key FOR SHARE OF m")
                 .param("owner", owner).param("key", key)
                 .query((row, number) -> {
@@ -100,8 +109,8 @@ public class MemoryService {
     }
 
     /**
-     * Deletes the memory and its photo rows in one transaction (ML-13, ADR-0002). If any step fails,
-     * all of them roll back and both the rows and the files stay. The files are not deleted here: a
+     * Deletes the memory and its photo rows and retires its create key, in one transaction (ML-13,
+     * ADR-0002). If any step fails, all of them roll back and both the rows and the files stay. The files are not deleted here: a
      * file delete cannot be rolled back, so they are queued and removed only after commit (ML-14).
      */
     @Transactional
@@ -114,6 +123,13 @@ public class MemoryService {
         fileCleanup.deleteAfterCommit(files);
         // Foreign keys are ON DELETE RESTRICT, so the photos go first (ADR-0002).
         jdbc.sql("DELETE FROM photos WHERE memory_id = :memory").param("memory", memoryId).update();
+        // The memory's create key is retired in the same transaction (V6): a late retry gets 409
+        // instead of bringing the memory back, and a delete that rolls back retires nothing.
+        jdbc.sql("""
+                INSERT INTO retired_request_keys (owner_id, scope, request_key)
+                SELECT owner_id, 'MEMORY_CREATE', client_request_id FROM memories WHERE id = :memory
+                ON CONFLICT DO NOTHING
+                """).param("memory", memoryId).update();
         jdbc.sql("DELETE FROM memories WHERE id = :memory").param("memory", memoryId).update();
     }
 
@@ -237,4 +253,7 @@ public class MemoryService {
     }
 
     static class IdempotencyConflict extends RuntimeException {}
+
+    /** The Idempotency-Key belonged to a memory that has since been deleted. */
+    static class IdempotencyKeyRetired extends RuntimeException {}
 }
