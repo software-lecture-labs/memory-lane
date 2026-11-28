@@ -147,33 +147,8 @@ public class PhotoFileCleanup {
         Instant now = clock.instant();
         try {
             int incomplete = storage.removeIncompleteWrites(now.minus(ORPHAN_AGE));
-            int setAside = 0;
-            for (List<String> batch : batches(storage.keysStoredBefore(now.minus(ORPHAN_AGE)))) {
-                Set<String> inUse = referenced(batch);
-                for (String key : batch) {
-                    if (!inUse.contains(key) && handled(key, "move to quarantine", () -> storage.quarantine(key))) {
-                        setAside++;
-                    }
-                }
-            }
-            int deleted = 0;
-            Instant expired = now.minus(quarantineLifetime);
-            List<String> due = new ArrayList<>();
-            storage.quarantined().forEach((key, since) -> {
-                if (since.isBefore(expired)) due.add(key);
-            });
-            for (List<String> batch : batches(due)) {
-                Set<String> inUse = referenced(batch);
-                for (String key : batch) {
-                    if (inUse.contains(key)) {
-                        // Its row is visible again (e.g. the right database is back): never delete a
-                        // photo in use. It stays in quarantine until someone moves it back.
-                        log.warn("Quarantined photo file {} is referenced by a photo again; not deleting it", key);
-                    } else if (handled(key, "delete from quarantine", () -> storage.deleteQuarantined(key))) {
-                        deleted++;
-                    }
-                }
-            }
+            int setAside = quarantineUnreferenced(now.minus(ORPHAN_AGE));
+            int deleted = deleteExpiredQuarantine(now.minus(quarantineLifetime));
             if (incomplete + setAside + deleted > 0) {
                 log.info("Photo file sweep: {} unfinished uploads removed, {} unreferenced photos moved to quarantine, "
                         + "{} deleted after the quarantine lifetime", incomplete, setAside, deleted);
@@ -181,6 +156,42 @@ public class PhotoFileCleanup {
         } catch (IOException | DataAccessException error) {
             log.warn("Photo file sweep stopped early; nothing more is moved or deleted until the next run", error);
         }
+    }
+
+    /** Moves photo files stored before {@code cutoff} that no photo row refers to into quarantine. */
+    private int quarantineUnreferenced(Instant cutoff) throws IOException {
+        int setAside = 0;
+        for (List<String> batch : batches(storage.keysStoredBefore(cutoff))) {
+            Set<String> inUse = referenced(batch);
+            for (String key : batch) {
+                if (!inUse.contains(key) && handled(key, "move to quarantine", () -> storage.quarantine(key))) {
+                    setAside++;
+                }
+            }
+        }
+        return setAside;
+    }
+
+    /** Deletes quarantined photo files set aside before {@code expired}, unless one is in use again. */
+    private int deleteExpiredQuarantine(Instant expired) throws IOException {
+        List<String> due = new ArrayList<>();
+        storage.quarantined().forEach((key, since) -> {
+            if (since.isBefore(expired)) due.add(key);
+        });
+        int deleted = 0;
+        for (List<String> batch : batches(due)) {
+            Set<String> inUse = referenced(batch);
+            for (String key : batch) {
+                if (inUse.contains(key)) {
+                    // Its row is visible again (e.g. the right database is back): never delete a
+                    // photo in use. It stays in quarantine until someone moves it back.
+                    log.warn("Quarantined photo file {} is referenced by a photo again; not deleting it", key);
+                } else if (handled(key, "delete from quarantine", () -> storage.deleteQuarantined(key))) {
+                    deleted++;
+                }
+            }
+        }
+        return deleted;
     }
 
     private interface FileStep {
@@ -217,28 +228,35 @@ public class PhotoFileCleanup {
         if (jobs.isEmpty()) return;
         Set<String> stillUsed = referenced(jobs.stream().map(Job::storageKey).toList());
         for (Job job : jobs) {
-            // Checked again right before deleting, whatever the caller passed: a file a photo row
-            // still points at is never removed. Keeping a stray file costs disk space; deleting
-            // one in use would lose someone's photo.
-            if (stillUsed.contains(job.storageKey())) {
-                log.warn("Not deleting photo file {}: a photo still refers to it", job.storageKey());
-                remove(job);
-                continue;
-            }
-            try {
-                storage.delete(job.storageKey());
-            } catch (IllegalArgumentException invalidKey) {
-                // Not a key this storage ever created, so it never reached the file system and
-                // retrying cannot help. The value itself is not logged: it may not be ours.
-                log.error("Dropping file cleanup job {}: its storage key is not valid", job.id());
-                remove(job);
-                continue;
-            } catch (IOException | RuntimeException error) {
-                reschedule(job, error);
-                continue;
-            }
-            remove(job);
+            handle(job, stillUsed.contains(job.storageKey()));
         }
+    }
+
+    /** Deletes one job's file and drops the job, or keeps the job for a later try. */
+    private void handle(Job job, boolean stillUsed) {
+        // Checked again right before deleting, whatever the caller passed: a file a photo row
+        // still points at is never removed. Keeping a stray file costs disk space; deleting
+        // one in use would lose someone's photo.
+        if (stillUsed) {
+            log.warn("Not deleting photo file {}: a photo still refers to it", job.storageKey());
+            remove(job);
+            return;
+        }
+        try {
+            storage.delete(job.storageKey());
+        } catch (IllegalArgumentException invalidKey) {
+            // Not a key this storage ever created, so it never reached the file system and
+            // retrying cannot help. The value itself is not logged: it may not be ours.
+            log.error("Dropping file cleanup job {}: its storage key is not valid", job.id());
+            remove(job);
+            return;
+        } catch (IOException | RuntimeException error) {
+            reschedule(job, error);
+            return;
+        }
+        // Outside the try: a database error here must end the transaction, not be taken for a
+        // failed file delete and rescheduled.
+        remove(job);
     }
 
     private Set<String> referenced(List<String> keys) {
