@@ -76,6 +76,8 @@ public class MapFragment extends Fragment {
     @Nullable private List<MapApi.Point> framed;
     /** Memory whose cover the card shows, so a re-delivered state does not reload it. */
     @Nullable private String cardMemory;
+    /** Memory whose pin the camera last moved to. */
+    @Nullable private String centered;
     /** False on the first view of this fragment; a view recreated on return reloads the points. */
     private boolean shownBefore;
     private final MapLibreMap.OnMapClickListener tapListener = this::onMapTap;
@@ -96,6 +98,7 @@ public class MapFragment extends Fragment {
         viewModel = new ViewModelProvider(this, MapViewModel.factory(app.getMapRepository())).get(MapViewModel.class);
         framed = null;
         cardMemory = null;
+        centered = null;
 
         binding.mapView.onCreate(savedInstanceState);
         // Tiles failing is not "memories could not be loaded": pins and the card keep working.
@@ -213,8 +216,22 @@ public class MapFragment extends Fragment {
         source.setGeoJson(FeatureCollection.fromFeatures(features));
         MapApi.Point selected = state.getSelected();
         ((CircleLayer) selectedLayer).setFilter(selectedFilter(selected == null ? null : selected.id()));
+        centerOn(selected);
         if (!state.getPoints().isEmpty() && !state.getPoints().equals(framed)) {
             frame(state.getPoints());
+        }
+    }
+
+    /**
+     * Brings a newly picked pin to the middle of the map, so the preview card and the "Anı Ekle"
+     * button at the bottom never cover it. A refresh that keeps the same card does not move the map.
+     */
+    private void centerOn(@Nullable MapApi.Point selected) {
+        String id = selected == null ? null : selected.id();
+        if (Objects.equals(id, centered)) return;
+        centered = id;
+        if (selected != null) {
+            map.animateCamera(CameraUpdateFactory.newLatLng(new LatLng(selected.latitude(), selected.longitude())));
         }
     }
 
