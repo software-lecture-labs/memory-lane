@@ -169,7 +169,7 @@ Android (MVVM)                               Backend (katmanlı)
 Fragment (XML ekran, yalnız çizer)            Controller   HTTP sözleşmesi, doğrulama, durum kodları
   -> ViewModel (ekran durumu, kurallar)         -> Service  iş kuralları, @Transactional sınırı, sahiplik
     -> Repository arayüzü                         -> JdbcClient / Spring Data JPA
-      -> Retrofit + OkHttp  --- HTTPS/JSON --->      -> PostgreSQL 17 (şema: Flyway V1-V5)
+      -> Retrofit + OkHttp  --- HTTPS/JSON --->      -> PostgreSQL 17 (şema: Flyway V1-V6)
 ```
 
 - **Çalışma ortamı (application server):** Spring Boot'un gömülü Tomcat'i; öğretim elemanı bu seçimi PR #2 incelemesinde bu dönem için kabul etti. Payara Micro yerine seçilme gerekçesi ve Jakarta EE karşılıkları [ADR-0001](docs/adr/0001-spring-boot-uygulama-calisma-ortami.md)'de. `bootJar` çalıştırılabilir tek bir JAR üretir.
@@ -247,7 +247,7 @@ Uygulamayı ortak veritabanında başlatmadan yalnız migration çalıştırmak 
 docker run --rm -e FLYWAY_USER -e FLYWAY_PASSWORD -v "${PWD}\src\main\resources\db\migration:/flyway/sql:ro" -v "${PWD}\config:/ca:ro" flyway/flyway:12.4.0 "-url=jdbc:postgresql://<host>:5432/postgres?sslmode=verify-full&sslrootcert=/ca/supabase-ca.crt" -schemas=memorylane -defaultSchema=memorylane -locations=filesystem:/flyway/sql -validateOnMigrate=true migrate
 ```
 
-Ortak Supabase şeması 27.11.2026 itibarıyla V5'tedir (V3, V4 ve V5 bu yöntemle, önce provada denenerek uygulandı; mevcut kayıtlar korundu, V5 mevcut anılara 1 sürümünü verdi). Otomatik entegrasyon testleri CI'da ayrı PostgreSQL kullanır.
+Ortak Supabase şeması 28.11.2026 itibarıyla V6'dadır (V3–V6 bu yöntemle, önce provada denenerek uygulandı; mevcut kayıtlar korundu, V5 mevcut anılara 1 sürümünü verdi, V6 yalnız emekli anahtarlar tablosunu ekledi). Otomatik entegrasyon testleri CI'da ayrı PostgreSQL kullanır.
 
 ## Hesap ve oturum ayrıntıları
 
