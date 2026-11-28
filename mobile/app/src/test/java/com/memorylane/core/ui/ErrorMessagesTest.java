@@ -55,6 +55,8 @@ public class ErrorMessagesTest {
         assertOwnText(R.string.error_app_mismatch, ApiError.http(404, "HTTP_ERROR", "Adres bulunamadı."));
         assertOwnText(R.string.error_app_mismatch, ApiError.http(400, "INVALID_JSON", "Geçerli JSON gereklidir."));
         assertOwnText(R.string.error_session_expired, ApiError.http(401, "INVALID_SESSION", "Geçerli oturum gereklidir."));
+        assertOwnText(R.string.error_memory_deleted_meanwhile,
+                ApiError.http(409, "IDEMPOTENCY_KEY_RETIRED", "Bu anahtar silinmiş bir anıya aitti."));
     }
 
     @Test

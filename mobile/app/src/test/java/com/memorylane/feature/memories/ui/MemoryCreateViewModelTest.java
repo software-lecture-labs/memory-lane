@@ -300,6 +300,21 @@ public class MemoryCreateViewModelTest {
     }
 
     @Test
+    public void retiredKeyIsShownAndTheNextSaveUsesANewKey() {
+        fillValid();
+        viewModel.save(SESSION);
+        String firstKey = repository.last().key;
+        // The answer was lost, the memory was deleted meanwhile, and the retry was refused for good.
+        repository.last().fail(ApiError.http(409, "IDEMPOTENCY_KEY_RETIRED", "Bu anahtar silinmiş bir anıya aitti."));
+
+        assertEquals("IDEMPOTENCY_KEY_RETIRED", state().getServerError().getCode());
+        assertFalse(state().isSaving());
+
+        viewModel.save(SESSION);
+        assertNotEquals("the same draft is sent with a new key", firstKey, repository.last().key);
+    }
+
+    @Test
     public void serverValidationErrorIsShownAsServerError() {
         fillValid();
         viewModel.save(SESSION);

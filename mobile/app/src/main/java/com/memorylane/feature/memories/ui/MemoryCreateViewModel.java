@@ -24,7 +24,9 @@ import java.util.UUID;
  * (ML-08). Codes come from {@link MemoryLabels}.
  *
  * <p>Retrying the same draft reuses its idempotency key, so a save whose answer was lost (e.g.
- * a dropped connection) cannot create the memory twice. Changing the draft gets a new key.
+ * a dropped connection) cannot create the memory twice. Changing the draft gets a new key. If the
+ * memory of that key was saved and then deleted, the backend refuses the key for good (409
+ * IDEMPOTENCY_KEY_RETIRED); the key is dropped, so the next save creates a new memory.
  *
  * <p>Once the memory exists its id is kept ({@link #createdMemoryId()}) and further saves are
  * ignored: the screen stays open while the picked photos are uploaded to that memory (ML-03:
@@ -32,6 +34,7 @@ import java.util.UUID;
  */
 public final class MemoryCreateViewModel extends ViewModel {
     private static final int UNAUTHORIZED = 401;
+    private static final String KEY_RETIRED = "IDEMPOTENCY_KEY_RETIRED";
 
     /** Where the screen stands after a save, given the photo upload's progress. */
     enum AfterSave {
@@ -228,6 +231,10 @@ public final class MemoryCreateViewModel extends ViewModel {
         }
         ApiError error = !result.isSuccess() && result.getError() != null ? result.getError()
                 : result.isSuccess() ? ApiError.parse() : ApiError.unexpected();
+        if (KEY_RETIRED.equals(error.getCode())) {
+            attempted = null;
+            idempotencyKey = null;
+        }
         if (error.getHttpStatus() == UNAUTHORIZED) {
             update(current.getTitleError(), current.getDescriptionError(), current.getDateError(),
                     current.getDate(), false);
