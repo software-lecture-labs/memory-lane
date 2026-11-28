@@ -134,6 +134,41 @@ class MemoryIntegrationTest {
         assertEquals(1, page.path("totalElements").asInt());
     }
 
+    // ML-21: the list is ordered by the memory's own date, not by when it was written; memories
+    // of the same day keep a fixed order (id DESC), so paging never repeats or skips one.
+    @Test
+    void listIsOrderedByMemoryDateAndSameDayMemoriesPageWithoutGapsOrRepeats() throws Exception {
+        String owner = account();
+        String newest = dated(owner, "Bahar şenliği", "2026-03-01");
+        List<String> sameDay = new ArrayList<>(List.of(
+                dated(owner, "Yaz akşamı 1", "2025-07-15"),
+                dated(owner, "Yaz akşamı 2", "2025-07-15"),
+                dated(owner, "Yaz akşamı 3", "2025-07-15")));
+        // Written last but the oldest day, so it must still come last.
+        String oldest = dated(owner, "İlk okul günü", "2024-09-16");
+
+        // PostgreSQL compares uuids byte by byte, the same order as their lowercase text.
+        sameDay.sort(java.util.Comparator.reverseOrder());
+        List<String> expected = new ArrayList<>();
+        expected.add(newest);
+        expected.addAll(sameDay);
+        expected.add(oldest);
+
+        List<String> paged = new ArrayList<>();
+        for (int page = 0; page < 3; page++) {
+            var rows = list(owner, "?size=2&page=" + page);
+            assertEquals(3, rows.path("totalPages").asInt());
+            assertEquals(page < 2, rows.path("hasNext").asBoolean());
+            rows.path("content").forEach(row -> paged.add(row.path("id").asString()));
+        }
+        assertEquals(expected, paged);
+
+        var all = list(owner, "?size=20").path("content");
+        assertEquals("2026-03-01", all.get(0).path("memoryDate").asString());
+        assertEquals("2025-07-15", all.get(1).path("memoryDate").asString());
+        assertEquals("2024-09-16", all.get(4).path("memoryDate").asString());
+    }
+
     @Test
     void searchMatchesTheDescriptionToo() throws Exception {
         String owner = account();
@@ -406,6 +441,13 @@ class MemoryIntegrationTest {
     private String memory(String token, String title, String description, String category) throws Exception {
         var response = send("POST", "/memories", token, UUID.randomUUID().toString(), json.writeValueAsString(Map.of(
                 "title", title, "description", description, "memoryDate", "2026-01-01", "category", category)));
+        assertEquals(201, response.statusCode(), response.body());
+        return json.readTree(response.body()).path("id").asString();
+    }
+
+    private String dated(String token, String title, String memoryDate) throws Exception {
+        var response = send("POST", "/memories", token, UUID.randomUUID().toString(),
+                json.writeValueAsString(Map.of("title", title, "memoryDate", memoryDate)));
         assertEquals(201, response.statusCode(), response.body());
         return json.readTree(response.body()).path("id").asString();
     }
