@@ -46,6 +46,7 @@
     <string name="error_rate_limited_minutes">Çok fazla deneme yapıldı. %1$d dakika sonra tekrar dene.</string>
     <string name="error_app_mismatch">Uygulama ile sunucu bu isteği anlaşamadı. Uygulamayı güncelleyip tekrar dene.</string>
     <string name="error_session_expired">Oturumun sona erdi. Lütfen tekrar giriş yap.</string>
+    <string name="error_memory_deleted_meanwhile">Bu anı kaydedilmiş, ama sonra silinmiş. Yeni bir anı olarak kaydetmek için tekrar kaydet.</string>
     <!-- Login -->
     <string name="login_email_placeholder">ornek@mail.com</string>
     <string name="login_welcome">Tekrar hoş geldin</string>
