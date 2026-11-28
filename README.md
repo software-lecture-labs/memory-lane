@@ -169,7 +169,7 @@ Android (MVVM)                               Backend (katmanlı)
 Fragment (XML ekran, yalnız çizer)            Controller   HTTP sözleşmesi, doğrulama, durum kodları
   -> ViewModel (ekran durumu, kurallar)         -> Service  iş kuralları, @Transactional sınırı, sahiplik
     -> Repository arayüzü                         -> JdbcClient / Spring Data JPA
-      -> Retrofit + OkHttp  --- HTTPS/JSON --->      -> PostgreSQL 17 (şema: Flyway V1-V5)
+      -> Retrofit + OkHttp  --- HTTPS/JSON --->      -> PostgreSQL 17 (şema: Flyway V1-V6)
 ```
 
 - **Çalışma ortamı (application server):** Spring Boot'un gömülü Tomcat'i; öğretim elemanı bu seçimi PR #2 incelemesinde bu dönem için kabul etti. Payara Micro yerine seçilme gerekçesi ve Jakarta EE karşılıkları [ADR-0001](docs/adr/0001-spring-boot-uygulama-calisma-ortami.md)'de. `bootJar` çalıştırılabilir tek bir JAR üretir.
@@ -189,7 +189,7 @@ Koddan örnekler; ilke ilke açıklama [mimari belgesinde](docs/architecture.md#
 
 Birden çok yazma tek bir service transaction'ında yapılır; biri başarısız olursa hepsi geri alınır. Kurallar [mimari belgesinde](docs/architecture.md#transaction) ve [ADR-0002](docs/adr/0002-silme-politikasi.md)'de.
 
-- **Anı silme** (`MemoryService.delete`, ML-13): anı satırı kilitlenir, fotoğraf dosyaları temizlik kuyruğuna alınır, fotoğraf kayıtları ve anı silinir. `MemoryDeleteIntegrationTest`, fotoğraflar silindikten sonra kasıtlı bir hata üretir ve anının, fotoğraf kayıtlarının ve dosyaların korunduğunu gösterir. Dosyalar transaction'a dahil edilemediği için yalnız commit sonrasında silinir.
+- **Anı silme** (`MemoryService.delete`, ML-13): anı satırı kilitlenir, fotoğraf dosyaları temizlik kuyruğuna alınır, fotoğraf kayıtları silinir, anının oluşturma anahtarı `retired_request_keys` tablosuna yazılır (V6) ve anı silinir. `MemoryDeleteIntegrationTest`, fotoğraflar silindikten sonra kasıtlı bir hata üretir ve anının, fotoğraf kayıtlarının ve dosyaların korunduğunu gösterir. Dosyalar transaction'a dahil edilemediği için yalnız commit sonrasında silinir.
 - **Fotoğraf yükleme** (`PhotoService.upload`): anı satırı kilitlenir; tekrar denemesi, 5 fotoğraf sınırı ve sıra aynı kilit altında karar verilir. Transaction geri alınırsa diske yazılmış dosya da silinir.
 - **Anı güncelleme** (`MemoryService.update`): `If-Match` sürüm kontrolü ve yazma aynı kilit altında yapılır; eşzamanlı ikinci yazma 412 alır, veri kaybolmaz.
 
@@ -223,8 +223,7 @@ Başka hesaba ait ve var olmayan anı/fotoğraf aynı `404` yanıtını alır.
 
 ## Bilinen eksikler
 
-- **Fotoğraf silme:** `DELETE /api/v1/memories/{id}/photos/{photoId}` sözleşmede tanımlı, henüz uygulanmadı. Anı silindiğinde fotoğrafları da silinir.
-- **Silinen kaynağın tekrar deneme anahtarı:** Sözleşme, silinmiş bir anının `Idempotency-Key`'i yeniden gelirse `409 IDEMPOTENCY_KEY_RETIRED` ister. Kalıcı silme anahtarı da sildiği için, yanıtı kaybolmuş eski bir oluşturma isteği silinen anıyı yeniden oluşturabilir. Emekli anahtar tablosu yeni bir migration ile planlandı ([ADR-0002](docs/adr/0002-silme-politikasi.md)).
+- **Fotoğraf silme:** `DELETE /api/v1/memories/{id}/photos/{photoId}` sözleşmede tanımlı, henüz uygulanmadı. Anı silindiğinde fotoğrafları da silinir. Bu uç eklendiğinde silinen fotoğrafın tekrar deneme anahtarı da emekliye ayrılmalıdır; bunun için `ck_retired_request_keys_scope` kısıtı yeni bir migration ile genişletilir ([ADR-0002](docs/adr/0002-silme-politikasi.md)).
 - **Statik analiz:** Araç ve kalite kapısı henüz kurulmadı (yukarıda [Testler ve kalite](#testler-ve-kalite)).
 - **HTTPS:** Yerel sunucu düz HTTP ile çalışır; TLS ve cihaz güven zinciri ML-32 kapsamındadır. Release mobil sürüm `https` adres ister.
 - **Tek sunucu varsayımı:** Giriş sınırlama sayaçları bellektedir ve yeniden başlatmada sıfırlanır; proxy arkasında IP sınırı ortaklaşabilir ([Proxy varsayımı](#proxy-varsayımı)). Fotoğraf dosyaları backend'in diskindedir; birden çok backend dosyaları paylaşmaz ([Fotoğraf dosyaları](#fotoğraf-dosyaları)).
@@ -247,7 +246,7 @@ Uygulamayı ortak veritabanında başlatmadan yalnız migration çalıştırmak 
 docker run --rm -e FLYWAY_USER -e FLYWAY_PASSWORD -v "${PWD}\src\main\resources\db\migration:/flyway/sql:ro" -v "${PWD}\config:/ca:ro" flyway/flyway:12.4.0 "-url=jdbc:postgresql://<host>:5432/postgres?sslmode=verify-full&sslrootcert=/ca/supabase-ca.crt" -schemas=memorylane -defaultSchema=memorylane -locations=filesystem:/flyway/sql -validateOnMigrate=true migrate
 ```
 
-Ortak Supabase şeması 27.11.2026 itibarıyla V5'tedir (V3, V4 ve V5 bu yöntemle, önce provada denenerek uygulandı; mevcut kayıtlar korundu, V5 mevcut anılara 1 sürümünü verdi). Otomatik entegrasyon testleri CI'da ayrı PostgreSQL kullanır.
+Ortak Supabase şeması 28.11.2026 itibarıyla V6'dadır (V3–V6 bu yöntemle, önce provada denenerek uygulandı; mevcut kayıtlar korundu, V5 mevcut anılara 1 sürümünü verdi, V6 yalnız emekli anahtarlar tablosunu ekledi). Otomatik entegrasyon testleri CI'da ayrı PostgreSQL kullanır.
 
 ## Hesap ve oturum ayrıntıları
 
