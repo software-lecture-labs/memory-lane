@@ -157,7 +157,20 @@ Değerlendirilen alternatifler:
 | HTTP/JSON | Retrofit + OkHttp + Gson | HttpURLConnection veya yalın OkHttp ile JSON dönüşümü ve hata eşlemesi her istekte tekrarlanır. |
 | Paketler | Özellik bazlı | Katman bazlı (ui/data/model) yapıda özellik sayısı arttıkça ilgili dosyalar dağılır; ilk iskeletteki boş klasörler bu yapıyla değiştirildi. |
 
-Bilinen sınırlar: Giriş ekranı PR #9, anı kaydı ve listesi PR #12, fotoğraf seçimi ve yüklemesi ML-10, kayıt ekranı ve giriş–kayıt geçişi ML-28 kayıt PR'ı ile bu temelin üzerine eklendi; ML-07 liste ve oluşturma ekranlarını yeniden yazdı, fotoğraf seçimini oluşturma ekranına taşıdı, oturum ve sunucu durumunu Profil sekmesine taşıdı. Anı detayı, fotoğraf gösterimi ve düzenleme ML-11/ML-12 ile eklendi (yukarıda); harita ve mobil arama ilgili kartlarda eklenecektir. Testler JVM birim testleridir (ağ katmanı MockWebServer ile gerçek HTTP üzerinden); cihaz üzerinde otomatik UI testi henüz yoktur, ekran akışları emülatörde elle doğrulanır. Kayıttan sonra e-posta giriş formuna otomatik aktarılmaz.
+Bilinen sınırlar: Giriş ekranı PR #9, anı kaydı ve listesi PR #12, fotoğraf seçimi ve yüklemesi ML-10, kayıt ekranı ve giriş–kayıt geçişi ML-28 kayıt PR'ı ile bu temelin üzerine eklendi; ML-07 liste ve oluşturma ekranlarını yeniden yazdı, fotoğraf seçimini oluşturma ekranına taşıdı, oturum ve sunucu durumunu Profil sekmesine taşıdı. Anı detayı, fotoğraf gösterimi ve düzenleme ML-11/ML-12 ile, silme ML-13 ile eklendi (yukarıda); harita ve konum seçici ML-16/ML-15 ile eklendi (aşağıda); mobil arama ML-17 kartındadır. Testler JVM birim testleridir (ağ katmanı MockWebServer ile gerçek HTTP üzerinden); cihaz üzerinde otomatik UI testi henüz yoktur, ekran akışları emülatörde elle doğrulanır. Kayıttan sonra e-posta giriş formuna otomatik aktarılmaz.
+
+### Harita ve konum seçici (ML-16, ML-15)
+
+Kütüphane seçimi ve gerekçesi [ADR-0004](adr/0004-harita-kutuphanesi.md)'tedir: MapLibre Android SDK ve OpenStreetMap verisiyle OpenFreeMap stili. Stil adresi `BuildConfig.MAP_STYLE_URL`'dir ve `local.properties` içindeki `memorylane.mapStyleUrl` ile değiştirilebilir; API anahtarı gerekmez. OpenStreetMap atfı ekranda her zaman görünür kalır.
+
+- **Veri:** `feature/map/data` içindeki `MapApi`, `MapRepository` arayüzü ve `RemoteMapRepository`, `GET /api/v1/memories/map` ucunu çağırır. Uç sayfalanmaz; en fazla 1000 konumlu anı döner ve fazlası varsa `truncated` bildirir, ekran bu durumda "Haritada ilk N anın gösteriliyor" yazar.
+- **Durum:** `MapViewModel`, detay ekranıyla aynı kuralları izler: aynı anda tek istek, geç gelen yanıt nesil numarasıyla düşer, 401 SIGNED_OUT olur, sözleşmeye uymayan yanıt yarım çizilmiş harita yerine PARSE hatasıdır. `MapUiState` LOADING, CONTENT, EMPTY, ERROR ve SIGNED_OUT durumlarını ve seçili anıyı taşır.
+- **Ekran:** `MapFragment` pinleri tek bir GeoJSON kaynağından beslenen bir `CircleLayer` ile çizer, işaret görseli gerekmez; seçili pin aynı kaynağın kimliğe göre süzülmüş ikinci, daha büyük katmanıdır. Pine dokunmak önizleme kartını (kapak, başlık, tarih) açar ve pini ekranın ortasına getirir, boş yere dokunmak kartı kapatır. Karttan detaya, "Anı Ekle" düğmesinden oluşturma ekranına geçilir. Detaydan veya oluşturmadan dönüşte pinler yeniden yüklenir; aynı noktalarla yenileme kullanıcının kamera görünümünü bozmaz. `MapView` yaşam döngüsü (`onLowMemory` dahil) Fragment'tan iletilir. Harita görüntüsü yüklenemezse pinlerden ayrı bir uyarı gösterilir.
+- **Konum seçici:** `MemoryLocationPickerFragment` oluşturma ve düzenleme formlarından açılır, dokunulan noktayı seçer; konum izni istemez. Seçim `MemoryLocationPickerViewModel`'de tutulduğu için ekran döndürmede korunur. "Bu konumu kullan" veya "Konumu kaldır" sonucu `PickedLocation.RESULT` olarak açan formun `SavedStateHandle`'ına bırakılır. Harita yüklenemezse geri dönmek formu değiştirmez.
+
+Testler: `MapViewModelTest`, `RemoteMapRepositoryTest` (MockWebServer), `MemoryLocationPickerViewModelTest`, `PickedLocationTest` ve `MemoryEditLocationTest`; backend tarafı `MemoryMapIntegrationTest`. Harita çizimi ve dokunma davranışı JVM'de değil emülatörde elle doğrulandı.
+
+Bilinen sınırlar: Harita ekranında arama ve kategori filtresi yoktur. Konum adres olarak çözülmez, koordinat olarak gösterilir. Kullanıcının kendi konumu (GPS) kullanılmaz.
 
 ## Anı formu kuralları (ML-08)
 
