@@ -1,9 +1,15 @@
 package com.memorylane.feature.memories.ui;
 
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -16,6 +22,8 @@ import androidx.navigation.fragment.NavHostFragment;
 import androidx.recyclerview.widget.ConcatAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.chip.Chip;
+import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.snackbar.Snackbar;
 import com.memorylane.R;
 import com.memorylane.core.di.AppContainer;
@@ -26,6 +34,7 @@ import com.memorylane.databinding.FragmentMemoriesBinding;
 import java.time.format.DateTimeFormatter;
 import java.util.Collections;
 import java.util.Locale;
+import java.util.Objects;
 
 /** Memory list: draws {@link MemoryListUiState} in {@link #render} and forwards taps to the ViewModel. */
 public class MemoriesFragment extends Fragment {
@@ -37,6 +46,10 @@ public class MemoriesFragment extends Fragment {
     private MemoryListAdapter listAdapter;
     private MemoryListFooterAdapter footerAdapter;
     @Nullable private MemoryListUiState.Status renderedStatus;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private SearchDebounce searchDebounce;
+    /** True while render writes the filter views, so their listeners do not send it back. */
+    private boolean writingFilters;
 
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
@@ -83,6 +96,18 @@ public class MemoriesFragment extends Fragment {
 
         binding.memorySignIn.setOnClickListener(button -> openLogin());
         binding.memoryAdd.setOnClickListener(button -> openCreate());
+        searchDebounce = new SearchDebounce(new SearchDebounce.Scheduler() {
+            @Override
+            public void schedule(@NonNull Runnable task, long delayMs) { handler.postDelayed(task, delayMs); }
+
+            @Override
+            public void cancel(@NonNull Runnable task) { handler.removeCallbacks(task); }
+        }, viewModel::setQuery);
+        setUpFilters();
+        binding.memoryClearFilters.setOnClickListener(button -> {
+            searchDebounce.cancel();
+            viewModel.clearFilters();
+        });
 
         viewModel.getState().observe(getViewLifecycleOwner(), this::render);
         observeSavedMemories();
@@ -110,6 +135,9 @@ public class MemoriesFragment extends Fragment {
             binding.memoryAppBar.setExpanded(true, true);
         }
         renderedStatus = status;
+        boolean filteredEmpty = MemoryListFilters.isFilteredEmpty(state);
+        binding.memoryFilters.setVisibility(signedIn ? View.VISIBLE : View.GONE);
+        binding.memoryClearFilters.setVisibility(filteredEmpty ? View.VISIBLE : View.GONE);
         binding.memorySignIn.setVisibility(signedIn ? View.GONE : View.VISIBLE);
         if (signedIn) {
             binding.memoryAdd.show();
@@ -126,8 +154,13 @@ public class MemoriesFragment extends Fragment {
                 binding.memoryState.showLoading(getString(R.string.memory_list_loading));
                 break;
             case EMPTY:
-                binding.memoryState.showEmpty(getString(R.string.memory_list_empty_title),
-                        getString(R.string.memory_list_empty_message));
+                if (filteredEmpty) {
+                    binding.memoryState.showEmpty(getString(R.string.memory_list_filtered_empty_title),
+                            getString(R.string.memory_list_filtered_empty_message));
+                } else {
+                    binding.memoryState.showEmpty(getString(R.string.memory_list_empty_title),
+                            getString(R.string.memory_list_empty_message));
+                }
                 break;
             case ERROR:
                 binding.memoryState.showError(getString(R.string.memory_list_error_title),
@@ -146,6 +179,74 @@ public class MemoriesFragment extends Fragment {
         // new rows end up above the viewport. So the footer follows once the rows are in.
         listAdapter.submitList(content ? state.getItems() : Collections.emptyList(),
                 () -> footerAdapter.submit(footer, footerMessage));
+        renderFilters(state);
+    }
+
+    /**
+     * Search field and category chips: one chip per {@link MemoryListFilters#CHIPS} entry, tagged
+     * with its code. Typing waits for {@link SearchDebounce}; the keyboard's search action and a
+     * chip tap send at once, the chip together with the text typed so far.
+     */
+    private void setUpFilters() {
+        binding.memorySearchInput.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence text, int start, int count, int after) { }
+
+            @Override
+            public void onTextChanged(CharSequence text, int start, int before, int count) { }
+
+            @Override
+            public void afterTextChanged(Editable text) {
+                if (!writingFilters) searchDebounce.onTextChanged(text.toString());
+            }
+        });
+        binding.memorySearchInput.setOnEditorActionListener((field, actionId, event) -> {
+            if (actionId != EditorInfo.IME_ACTION_SEARCH) return false;
+            searchDebounce.searchNow(searchText());
+            InputMethodManager keyboard = requireContext().getSystemService(InputMethodManager.class);
+            if (keyboard != null) keyboard.hideSoftInputFromWindow(field.getWindowToken(), 0);
+            return true;
+        });
+        ChipGroup group = binding.memoryCategories;
+        LayoutInflater inflater = LayoutInflater.from(group.getContext());
+        for (MemoryLabels.Choice choice : MemoryListFilters.CHIPS) {
+            Chip chip = (Chip) inflater.inflate(R.layout.item_category_chip, group, false);
+            chip.setId(View.generateViewId());
+            chip.setTag(choice.code());
+            chip.setText(choice.label());
+            group.addView(chip);
+        }
+        group.setOnCheckedStateChangeListener((chips, checked) -> {
+            if (writingFilters || checked.isEmpty()) return;
+            View chip = chips.findViewById(checked.get(0));
+            if (chip == null) return;
+            searchDebounce.cancel();
+            viewModel.updateFilters(searchText(), MemoryListFilters.category((String) chip.getTag()));
+        });
+    }
+
+    /**
+     * Writes the active filters into the views without sending them back. The field stays as
+     * typed while a search waits for its pause or already means the same search (e.g. a trailing
+     * space); otherwise, e.g. after "Filtreleri Temizle" or on a recreated view, it shows the state.
+     */
+    private void renderFilters(MemoryListUiState state) {
+        writingFilters = true;
+        String query = state.getQuery();
+        if (!searchDebounce.isPending() && !Objects.equals(MemoriesViewModel.normalizeQuery(searchText()), query)) {
+            binding.memorySearchInput.setText(query);
+            binding.memorySearchInput.setSelection(searchText().length());
+        }
+        View chip = binding.memoryCategories.findViewWithTag(MemoryListFilters.chipTag(state.getCategory()));
+        if (chip != null && binding.memoryCategories.getCheckedChipId() != chip.getId()) {
+            binding.memoryCategories.check(chip.getId());
+        }
+        writingFilters = false;
+    }
+
+    private String searchText() {
+        Editable text = binding.memorySearchInput.getText();
+        return text == null ? "" : text.toString();
     }
 
     private static MemoryListFooterAdapter.Mode footerMode(MemoryListUiState state) {
@@ -220,6 +321,9 @@ public class MemoriesFragment extends Fragment {
     @Override
     public void onDestroyView() {
         super.onDestroyView();
+        // Removes the pending callback, so the Handler holds no reference to the old view. Text
+        // still waiting is searched now: the ViewModel keeps it and the next view shows it.
+        searchDebounce.flush();
         binding = null;
     }
 }
