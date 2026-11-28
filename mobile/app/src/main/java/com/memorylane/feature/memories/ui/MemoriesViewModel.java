@@ -27,12 +27,17 @@ import java.util.Objects;
  *   <li>Every request carries a generation number, so an answer that arrives after it was
  *       superseded is dropped even if cancelling came too late.</li>
  *   <li>A refresh keeps the rows on screen until the new first page arrives.</li>
+ *   <li>Every request carries the active search and category. Changing either cancels what is
+ *       running, drops the loaded pages and loads page 0 again; refresh and "load more" keep
+ *       them. A new session starts without filters.</li>
  *   <li>A 401 from any request ends the session: requests stop, rows are dropped, the state
  *       becomes SIGNED_OUT and {@link #sessionExpired()} tells the screen to clear the token.</li>
  * </ul>
  */
 public final class MemoriesViewModel extends ViewModel {
     private static final int UNAUTHORIZED = 401;
+    /** Longest search term the API accepts (docs/api-contract.md, "Sayfalama ve arama"). */
+    static final int MAX_QUERY_LENGTH = 100;
 
     private enum Operation { FIRST_PAGE, REFRESH, NEXT_PAGE }
 
@@ -51,6 +56,10 @@ public final class MemoriesViewModel extends ViewModel {
     @Nullable private Cancellable listRequest;
     @Nullable private Operation running;
     @Nullable private Operation failed;
+    /** Active search term, trimmed; null for no search. */
+    @Nullable private String query;
+    /** Active category API code; null for every category. */
+    @Nullable private String category;
 
     public MemoriesViewModel(@NonNull MemoryListRepository listRepository) {
         this.listRepository = Objects.requireNonNull(listRepository, "listRepository");
@@ -122,6 +131,58 @@ public final class MemoriesViewModel extends ViewModel {
         }
     }
 
+    /** Searches titles and descriptions and keeps the category; see {@link #updateFilters}. */
+    public void setQuery(@Nullable String text) {
+        updateFilters(text, category);
+    }
+
+    /** Shows one category, or every category for null or blank; see {@link #updateFilters}. */
+    public void setCategory(@Nullable String code) {
+        updateFilters(query, code);
+    }
+
+    /** Removes the search and the category and loads the full list again. */
+    public void clearFilters() {
+        updateFilters(null, null);
+    }
+
+    /**
+     * Sets both filters; the server applies them together (AND).
+     *
+     * <p>The search is trimmed and cut to {@link #MAX_QUERY_LENGTH} characters; blank is no
+     * search. The category must be a code of {@link MemoryLabels#CATEGORIES}; null or blank is
+     * every category, and an unknown code is ignored so the current category stays. If the
+     * resulting filters are the active ones, nothing is requested. Otherwise the running request
+     * is cancelled, the loaded pages are dropped and page 0 is loaded; an answer for the old
+     * filters is dropped by its generation number. Ignored while signed out.
+     */
+    public void updateFilters(@Nullable String text, @Nullable String code) {
+        if (session == null) return;
+        String nextQuery = normalizeQuery(text);
+        String nextCategory;
+        if (code == null || code.trim().isEmpty()) {
+            nextCategory = null;
+        } else {
+            nextCategory = MemoryLabels.contains(MemoryLabels.CATEGORIES, code) ? code : category;
+        }
+        if (Objects.equals(query, nextQuery) && Objects.equals(category, nextCategory)) return;
+        clear();
+        query = nextQuery;
+        category = nextCategory;
+        requestFirstPage();
+    }
+
+    /** Trimmed search term of at most {@link #MAX_QUERY_LENGTH} code points; null when blank. */
+    @Nullable
+    static String normalizeQuery(@Nullable String text) {
+        if (text == null) return null;
+        String term = text.trim();
+        if (term.codePointCount(0, term.length()) > MAX_QUERY_LENGTH) {
+            term = term.substring(0, term.offsetByCodePoints(0, MAX_QUERY_LENGTH)).trim();
+        }
+        return term.isEmpty() ? null : term;
+    }
+
     private void requestFirstPage() {
         publish(MemoryListUiState.loading());
         request(Operation.FIRST_PAGE, 0);
@@ -131,7 +192,7 @@ public final class MemoriesViewModel extends ViewModel {
         cancelList();
         int id = ++generation;
         running = operation;
-        listRequest = listRepository.list(session, page, result -> {
+        listRequest = listRepository.list(session, page, query, category, result -> {
             if (id != generation) return;
             listRequest = null;
             running = null;
@@ -189,15 +250,18 @@ public final class MemoriesViewModel extends ViewModel {
 
     private MemoryListUiState current() { return state.getValue(); }
 
-    private void publish(MemoryListUiState next) { state.setValue(next); }
+    /** Every published state carries the active filters, so the screen can show them. */
+    private void publish(MemoryListUiState next) { state.setValue(next.withFilters(query, category)); }
 
-    /** Stops the list request and forgets the loaded pages. */
+    /** Stops the list request and forgets the loaded pages and the filters. */
     private void clear() {
         cancelList();
         generation++;
         loaded.clear();
         nextPage = 0;
         failed = null;
+        query = null;
+        category = null;
     }
 
     private void cancelList() {

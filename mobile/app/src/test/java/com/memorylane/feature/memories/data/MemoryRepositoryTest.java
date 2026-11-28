@@ -385,15 +385,46 @@ public class MemoryRepositoryTest {
         server.enqueue(new MockResponse().setBody(PAGE).setBodyDelay(500, TimeUnit.MILLISECONDS));
         CountDownLatch called = new CountDownLatch(1);
 
-        repository.list(AUTHORIZATION, 0, result -> called.countDown()).cancel();
+        repository.list(AUTHORIZATION, 0, null, null, result -> called.countDown()).cancel();
 
         assertFalse(called.await(1, TimeUnit.SECONDS));
     }
 
+    @Test
+    public void listSendsSearchAndCategoryEncodedTogether() throws Exception {
+        server.enqueue(new MockResponse().setBody(PAGE));
+
+        await(0, "İstanbul & çay %_", "TRAVEL");
+
+        RecordedRequest sent = server.takeRequest(5, TimeUnit.SECONDS);
+        assertNotNull(sent);
+        // Spaces, '&', '%' and Turkish letters are percent-encoded, so the term stays one value.
+        assertEquals("/api/v1/memories?page=0&q=%C4%B0stanbul%20%26%20%C3%A7ay%20%25_&category=TRAVEL",
+                sent.getPath());
+        assertEquals("İstanbul & çay %_", sent.getRequestUrl().queryParameter("q"));
+        assertEquals(3, sent.getRequestUrl().querySize());
+    }
+
+    @Test
+    public void listLeavesNullAndBlankFiltersOutOfTheUrl() throws Exception {
+        server.enqueue(new MockResponse().setBody(PAGE));
+        server.enqueue(new MockResponse().setBody(PAGE));
+
+        await(0, null, null);
+        await(0, "   ", "");
+
+        assertEquals("/api/v1/memories?page=0", server.takeRequest(5, TimeUnit.SECONDS).getPath());
+        assertEquals("/api/v1/memories?page=0", server.takeRequest(5, TimeUnit.SECONDS).getPath());
+    }
+
     private ApiResult<MemoryApi.Page> await(int page) throws InterruptedException {
+        return await(page, null, null);
+    }
+
+    private ApiResult<MemoryApi.Page> await(int page, String query, String category) throws InterruptedException {
         CountDownLatch done = new CountDownLatch(1);
         AtomicReference<ApiResult<MemoryApi.Page>> holder = new AtomicReference<>();
-        repository.list(AUTHORIZATION, page, result -> {
+        repository.list(AUTHORIZATION, page, query, category, result -> {
             holder.set(result);
             done.countDown();
         });

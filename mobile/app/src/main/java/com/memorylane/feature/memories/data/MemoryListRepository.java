@@ -12,8 +12,13 @@ import com.memorylane.core.network.ResultCallback;
  */
 public interface MemoryListRepository {
     /**
+     * One page of memories matching both filters (AND); a null or blank filter is no filter.
+     *
      * @param authorization full header value, e.g. {@code "Bearer <token>"}
      * @param page zero-based page number
+     * @param query search term for titles and descriptions, or null for none
+     * @param category category API code such as {@code TRAVEL}, or null for every category
      */
-    Cancellable list(String authorization, int page, ResultCallback<MemoryApi.Page> callback);
+    Cancellable list(String authorization, int page, String query, String category,
+                     ResultCallback<MemoryApi.Page> callback);
 }
