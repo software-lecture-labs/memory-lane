@@ -78,7 +78,7 @@ public class MapFragment extends Fragment {
     @Nullable private String cardMemory;
     /** Memory whose pin the camera last moved to. */
     @Nullable private String centered;
-    /** False on the first view of this fragment; a view recreated on return reloads the points. */
+    /** False on the first view of this fragment instance; a view recreated on return reloads the points. */
     private boolean shownBefore;
     private final MapLibreMap.OnMapClickListener tapListener = this::onMapTap;
 
@@ -115,8 +115,10 @@ public class MapFragment extends Fragment {
 
         viewModel.getState().observe(getViewLifecycleOwner(), this::render);
         viewModel.start(app.authorization());
-        // Back from a detail, an edit or a new memory: pins may have changed meanwhile.
-        if (shownBefore) viewModel.refresh();
+        // Pins may have changed meanwhile. Back from a detail or an edit within this tab, the same
+        // fragment is shown again (shownBefore). Back from another tab, Navigation recreates the
+        // fragment from its saved state while the ViewModel survives, so start() alone would not reload.
+        if (shownBefore || savedInstanceState != null) viewModel.refresh();
         shownBefore = true;
     }
 
