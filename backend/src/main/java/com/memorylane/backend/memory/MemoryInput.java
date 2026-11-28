@@ -2,6 +2,7 @@ package com.memorylane.backend.memory;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.Map;
 import java.util.Set;
@@ -14,6 +15,7 @@ record MemoryInput(String title, String description, LocalDate memoryDate, Strin
             "TRAVEL", "FAMILY", "FRIENDS", "SCHOOL", "DAILY_LIFE", "OTHER");
     private static final Set<String> EMOTIONS = Set.of(
             "HAPPY", "PEACEFUL", "EXCITED", "NOSTALGIC", "SAD");
+    private static final ZoneId TODAY_ZONE = ZoneId.of("Europe/Istanbul");
 
     record Location(double latitude, double longitude) {}
 
@@ -31,7 +33,11 @@ record MemoryInput(String title, String description, LocalDate memoryDate, Strin
         } catch (DateTimeParseException error) {
             throw new IllegalArgumentException("Anı tarihi YYYY-MM-DD biçiminde olmalıdır.");
         }
-        if (date.isAfter(LocalDate.now(clock))) throw new IllegalArgumentException("Anı tarihi gelecekte olamaz.");
+        // "Today" is the Istanbul calendar day (contract), not the clock's zone: the shared clock is
+        // UTC, which is still yesterday between 00:00 and 03:00 in Turkey.
+        if (date.isAfter(LocalDate.now(clock.withZone(TODAY_ZONE)))) {
+            throw new IllegalArgumentException("Anı tarihi gelecekte olamaz.");
+        }
         String category = text(body.get("category"), "", 20, "Kategori");
         category = category.isEmpty() ? "OTHER" : category(category);
         String emotion = text(body.get("emotion"), null, 20, "Duygu");
