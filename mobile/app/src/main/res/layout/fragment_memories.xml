@@ -90,6 +90,7 @@
                     android:imeOptions="actionSearch"
                     android:importantForAutofill="no"
                     android:inputType="text"
+                    android:maxLength="100"
                     android:minHeight="@dimen/ml_button_height"
                     android:saveEnabled="false" />
             </com.google.android.material.textfield.TextInputLayout>
