@@ -26,8 +26,8 @@ import java.util.regex.Pattern;
 /**
  * V6 against a real PostgreSQL: once a memory is deleted, a create retried with its
  * Idempotency-Key gets 409 IDEMPOTENCY_KEY_RETIRED and the memory stays deleted
- * (docs/api-contract.md "Tekrar deneme", ADR-0002). Keys are per owner, and a delete that rolls back
- * retires nothing.
+ * (docs/api-contract.md "Tekrar deneme", ADR-0002). The delete service retires the key in its own
+ * transaction, so a delete that rolls back retires nothing. Keys are per owner.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @RequiresDocker
@@ -56,6 +56,7 @@ class RetiredRequestKeyIntegrationTest {
         assertEquals(201, created.statusCode(), created.body());
         String memory = id(created.body());
         assertEquals(204, send("DELETE", "/api/v1/memories/" + memory, owner.token(), null, null).statusCode());
+        assertEquals(1L, retired(owner.userId()), "the delete retired exactly this key");
 
         for (String body : new String[] {BODY, "{\"title\":\"Başka içerik\",\"memoryDate\":\"2025-05-02\"}"}) {
             var retried = create(owner.token(), key, body);
@@ -85,19 +86,6 @@ class RetiredRequestKeyIntegrationTest {
         var replay = create(owner.token(), key, BODY);
         assertEquals(200, replay.statusCode(), "the memory is still there, so this is an ordinary replay");
         assertEquals(memory.toString(), id(replay.body()));
-    }
-
-    @Test
-    void everyWayOfDeletingAMemoryRetiresItsKey() throws Exception {
-        TestApi.Login owner = new TestApi(port).registerAndLogin();
-        String key = UUID.randomUUID().toString();
-        UUID memory = UUID.fromString(id(create(owner.token(), key, BODY).body()));
-
-        // Not through the API: the trigger, not the service, does the retiring.
-        jdbc.sql("DELETE FROM memories WHERE id = :id").param("id", memory).update();
-
-        assertEquals(1L, retired(owner.userId()));
-        assertEquals(409, create(owner.token(), key, BODY).statusCode());
     }
 
     private HttpResponse<String> create(String token, String key, String body) throws Exception {

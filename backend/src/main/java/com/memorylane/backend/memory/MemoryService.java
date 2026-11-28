@@ -109,8 +109,8 @@ public class MemoryService {
     }
 
     /**
-     * Deletes the memory and its photo rows in one transaction (ML-13, ADR-0002). If any step fails,
-     * all of them roll back and both the rows and the files stay. The files are not deleted here: a
+     * Deletes the memory and its photo rows and retires its create key, in one transaction (ML-13,
+     * ADR-0002). If any step fails, all of them roll back and both the rows and the files stay. The files are not deleted here: a
      * file delete cannot be rolled back, so they are queued and removed only after commit (ML-14).
      */
     @Transactional
@@ -123,6 +123,13 @@ public class MemoryService {
         fileCleanup.deleteAfterCommit(files);
         // Foreign keys are ON DELETE RESTRICT, so the photos go first (ADR-0002).
         jdbc.sql("DELETE FROM photos WHERE memory_id = :memory").param("memory", memoryId).update();
+        // The memory's create key is retired in the same transaction (V6): a late retry gets 409
+        // instead of bringing the memory back, and a delete that rolls back retires nothing.
+        jdbc.sql("""
+                INSERT INTO retired_request_keys (owner_id, scope, request_key)
+                SELECT owner_id, 'MEMORY_CREATE', client_request_id FROM memories WHERE id = :memory
+                ON CONFLICT DO NOTHING
+                """).param("memory", memoryId).update();
         jdbc.sql("DELETE FROM memories WHERE id = :memory").param("memory", memoryId).update();
     }
 
