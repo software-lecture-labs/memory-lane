@@ -57,7 +57,10 @@ public final class MemoryCalendarUiState {
         return CalendarGrid.build(month, notesByDate);
     }
 
-    /** Notes of the picked day, oldest entry first as the server listed them. */
+    /**
+     * Notes of the picked day in the order the server listed them. Memories of one day come
+     * {@code id DESC} (contract), so this is a fixed order, not the order they were written in.
+     */
     @NonNull
     public List<CalendarNote> getSelectedNotes() {
         List<CalendarNote> notes = selected == null ? null : notesByDate.get(selected);
