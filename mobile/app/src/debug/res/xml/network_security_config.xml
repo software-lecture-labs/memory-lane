@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only (this file replaces src/main's for the debug variant). Certificate checks stay
+     on. Two differences from the release file: plain HTTP is allowed, because the local backend runs
+     on http:// unless a developer turned on HTTPS; and a CA the developer installed on the device
+     (the local CA from backend/scripts/yerel-tls.sh) is trusted, so the local backend can be
+     reached over HTTPS. debug-overrides applies only to debuggable builds. -->
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <base-config cleartextTrafficPermitted="true" tools:ignore="InsecureBaseConfiguration">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    <debug-overrides>
+        <trust-anchors>
+            <certificates src="user" />
+        </trust-anchors>
+    </debug-overrides>
+</network-security-config>
