@@ -233,6 +233,34 @@ Sıra sabittir: `memoryDate DESC`, ardından `id DESC`. Bu sıralama aynı tarih
 {"points":[{"id":"22222222-2222-4222-8222-222222222222","title":"Sahil yürüyüşü","memoryDate":"2026-10-22","latitude":41.0082,"longitude":28.9784,"coverPhotoId":null}],"limit":1000,"returned":1,"truncated":false}
 ```
 
+### Tarihte Bugün
+
+`GET /memories/on-this-day?date=2026-11-29` oturum sahibinin, önceki yıllarda aynı ay ve güne ait anılarını döner (ML-26). `date` zorunludur ve `YYYY-MM-DD` biçiminde gerçek bir takvim tarihidir; eksik veya geçersizse 400 `INVALID_INPUT` döner. Tarihi mobil, cihazın yerel saatine göre gönderir; sunucu "bugün"ü kendi saat diliminden hesaplamaz. `page`, `size`, `q` ve `category` kabul edilmez; verilirse 400 döner.
+
+Eşleşme kuralı: `memoryDate` değerinin ayı ve günü `date` ile aynı, yılı `date` yılından küçük olmalıdır; aynı yılın kaydı dönmez. 29 Şubat anıları yalnız `date` 29 Şubat olduğunda döner; artık yıl olmayan yıllarda 28 Şubat veya 1 Mart isteğine eklenmez. Yalnız oturum sahibinin kayıtları döner; yabancı anı sonuçta görünmez. Sonuçlar `memoryDate DESC`, `id DESC` sırasındadır; yani en yakın yıl önce gelir. En fazla 20 anı döner; sahiplik ve eşleşme sınırdan önce uygulanır. `date` (istekteki tarih), `limit=20`, `returned` ve `truncated` yanıt alanları zorunludur. Eşleşme yoksa 200 ve boş `content` döner; mobil bu durumda kartı gizler ve ana ekranda boşluk bırakmaz. Öğeler MemorySummary biçimindedir.
+
+Bu uç yeni şema veya migration gerektirmez; mevcut `memory_date` sütunu ve `ix_memories_owner_timeline` indeksi kullanılır. Demo hacminde sahibin kayıtlarının taranması kabul edilir.
+
+```json
+{
+  "date":"2026-11-29",
+  "content":[{
+    "id":"33333333-3333-4333-8333-333333333333",
+    "title":"Doğum günü kahvaltısı",
+    "description":"Ailecek kahvaltı yaptık.",
+    "memoryDate":"2024-11-29",
+    "category":"FAMILY",
+    "emotion":"HAPPY",
+    "location":null,
+    "createdAt":"2024-11-29T10:00:00Z",
+    "updatedAt":"2024-11-29T10:00:00Z",
+    "photoCount":1,
+    "coverPhotoId":"44444444-4444-4444-8444-444444444444"
+  }],
+  "limit":20,"returned":1,"truncated":false
+}
+```
+
 ## Fotoğraf endpointleri ve yanıtı
 
 | Yöntem | Yol | Davranış |
