@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Tarihte Bugün" card above the memory list (ML-26). -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="tr">
+    <string name="on_this_day_title">Tarihte Bugün</string>
+    <plurals name="on_this_day_count">
+        <item quantity="one">%d Anı</item>
+        <item quantity="other">%d Anı</item>
+    </plurals>
+    <plurals name="on_this_day_years_ago">
+        <item quantity="one">%d yıl önce</item>
+        <item quantity="other">%d yıl önce</item>
+    </plurals>
+    <!-- What TalkBack reads for one memory: "2 yıl önce, 29 Kasım 2024, <title>". -->
+    <string name="on_this_day_item_description">%1$s, %2$s, %3$s</string>
+</resources>

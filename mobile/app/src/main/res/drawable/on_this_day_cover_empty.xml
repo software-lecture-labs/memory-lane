@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Behind the cover of a "Tarihte Bugün" memory: soft peach square with the cover's corners. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/on_this_day_peach_soft" />
+    <corners android:radius="@dimen/on_this_day_cover_radius" />
+</shape>
