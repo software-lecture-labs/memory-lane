@@ -131,7 +131,8 @@ public final class MemoryCalendarViewModel extends ViewModel {
     }
 
     private void load(int id, int page) {
-        request = repository.list(session, page, result -> {
+        // No search or category: the calendar shows every memory of the account.
+        request = repository.list(session, page, null, null, result -> {
             if (id != generation) return;
             request = null;
             onPage(id, page, result);
