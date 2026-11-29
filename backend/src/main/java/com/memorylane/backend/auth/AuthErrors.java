@@ -84,14 +84,17 @@ public class AuthErrors {
     }
 
     public ResponseEntity<Map<String, String>> unexpected(Exception exception) {
-        int status =
-                exception instanceof HttpMediaTypeNotSupportedException
-                        ? 415
-                        : exception instanceof HttpRequestMethodNotSupportedException ? 405 : 500;
+        int status = statusOf(exception);
         return auth(
                 new AuthFailure(
                         status,
                         status == 500 ? "INTERNAL_ERROR" : "HTTP_ERROR",
                         "İstek işlenemedi."));
+    }
+
+    private static int statusOf(Exception exception) {
+        if (exception instanceof HttpMediaTypeNotSupportedException) return 415;
+        if (exception instanceof HttpRequestMethodNotSupportedException) return 405;
+        return 500;
     }
 }
