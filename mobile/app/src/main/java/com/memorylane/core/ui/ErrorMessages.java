@@ -83,6 +83,9 @@ public final class ErrorMessages {
                 return R.string.error_app_mismatch;
             case "INVALID_SESSION":
                 return R.string.error_session_expired;
+            case "IDEMPOTENCY_KEY_RETIRED":
+                // The backend's text speaks of keys; the user only needs to know what happened.
+                return R.string.error_memory_deleted_meanwhile;
             case "":
                 // No contract body (a proxy page, /api/health's own 503): fall back to the status.
                 if (status == HTTP_SERVICE_UNAVAILABLE) return R.string.error_database_unavailable;

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="tr">
+    <!-- Map location picker (ML-15) -->
+    <string name="memory_location_pick">Haritadan seç</string>
+    <string name="memory_location_picker_title">Konum seç</string>
+    <string name="memory_location_picker_back">Forma dön</string>
+    <string name="memory_location_picker_hint">Anının geçtiği yere dokun</string>
+    <string name="memory_location_picker_none">Henüz bir nokta seçmedin.</string>
+    <string name="memory_location_picker_confirm">Bu konumu kullan</string>
+    <string name="memory_location_picker_remove">Konumu kaldır</string>
+    <string name="memory_location_none">Konum eklenmedi</string>
+    <string name="memory_location_remove_short">Kaldır</string>
+    <!-- 412 review card: the latest version's location next to its date and category. -->
+    <string name="memory_edit_latest_location">Konum: %1$s</string>
+    <string name="memory_location_picker_tiles_error">Harita yüklenemedi; internet bağlantını kontrol et. Geri dönersen formdaki konum değişmeden kalır.</string>
+</resources>

@@ -61,8 +61,7 @@ public class MemoryController {
         if (page != null || size != null) {
             throw new IllegalArgumentException("Harita sayfalanmaz; page ve size kullanılmaz.");
         }
-        if (!category.isEmpty()) MemoryInput.category(category);
-        String term = MemoryInput.text(query.strip(), "", 100, "Arama");
+        String term = searchTerm(query, category);
         return ResponseEntity.ok().header("Cache-Control", "no-store").body(map.points(owner, term, category));
     }
 
@@ -76,8 +75,7 @@ public class MemoryController {
         if (page < 0 || size < 1 || size > 100) {
             throw new IllegalArgumentException("Sayfa veya sayfa boyutu geçersiz.");
         }
-        if (!category.isEmpty()) MemoryInput.category(category);
-        String term = MemoryInput.text(query.strip(), "", 100, "Arama");
+        String term = searchTerm(query, category);
         return ResponseEntity.ok().header("Cache-Control", "no-store")
                 .body(memories.list(owner, page, size, term, category));
     }
@@ -104,6 +102,26 @@ public class MemoryController {
         var updated = memories.update(owner, id, ifMatch, MemoryInput.from(body, clock));
         return ResponseEntity.ok().header("Cache-Control", "no-store")
                 .body(new Detail(updated.summary(), updated.photos()));
+    }
+
+    /** Contract: 204; missing and foreign memories are both 404. Photo files are removed after commit. */
+    @DeleteMapping("/{id}")
+    ResponseEntity<Void> delete(@CurrentUser UUID owner, @PathVariable UUID id) {
+        memories.delete(owner, id);
+        return ResponseEntity.noContent().header("Cache-Control", "no-store").build();
+    }
+
+    /**
+     * Search rules shared by the list and the map (contract "Sayfalama ve arama"): an empty
+     * category is no filter, any other value must be one of the fixed codes; the search term is
+     * stripped and may have at most 100 characters, so a blank term is no filter either.
+     *
+     * @return the stripped search term
+     * @throws IllegalArgumentException for an unknown category or a too long term (400 INVALID_INPUT)
+     */
+    private static String searchTerm(String query, String category) {
+        if (!category.isEmpty()) MemoryInput.category(category);
+        return MemoryInput.text(query.strip(), "", 100, "Arama");
     }
 
     private static UUID requestId(String key) {

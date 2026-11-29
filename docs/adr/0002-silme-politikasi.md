@@ -1,8 +1,8 @@
 # ADR-0002: Silme politikası
 
 - Durum: Kabul edildi
-- Tarih: 2026-10-24
-- İlgili kart: ML-04 (inceleme notu), entity ve silme servisleri yazılmadan önce
+- Tarih: 2026-10-24, güncelleme 2026-11-28 (emekli anahtarlar, V6)
+- İlgili kartlar: ML-04 (inceleme notu), ML-13 (anı silme)
 
 ## Bağlam
 
@@ -19,13 +19,15 @@ Değerlendirilen seçenekler:
 Seçenek 3 uygulanır.
 
 - **Yabancı anahtar kuralı:** Şemadaki her yabancı anahtar açıkça `ON DELETE RESTRICT` tanımlanır; mevcut anahtarlar V3 ile böyle yapılmıştır. Yeni migration'larda eklenen yabancı anahtarlar da bu kurala uyar; `CASCADE`, `SET NULL`, `SET DEFAULT` ve varsayılan `NO ACTION` kullanılmaz. Unutulmuş bir bağımlılık sessiz veri kaybına değil, hataya ve rollback'e yol açar. `SchemaRulesTest.everyForeignKeyRestrictsDeletes` bu kuralı veritabanı kataloğundan (`pg_constraint`) denetler. Silme sırası testleri tek başına yeterli değildir, çünkü varsayılan `NO ACTION` da bağımlısı olan satırın silinmesini reddeder ve bu testler V3 olmadan da geçer.
-- **Anı silme:** Servis sahipliği doğrular; anının fotoğrafları için `file_cleanup_jobs` kayıtları ekler, `photos` satırlarını ve ardından `memories` satırını siler. Hepsi tek transaction'dadır. Fiziksel dosyalar commit sonrasında temizleme işleyicisi tarafından silinir.
-- **Hesap silme (ileride, KVKK talebi):** Aynı yol kullanıcı düzeyinde uygulanır: tüm anılar yukarıdaki gibi silinir, `sessions` satırları silinir, en son `users` satırı silinir; hepsi tek transaction'dadır. Kişisel veri saklanmaz, yumuşak silme kullanılmaz.
+- **Yazılı istisna, `retired_request_keys.owner_id`:** Bu sütun bilinçli olarak yabancı anahtar değildir. Emekli anahtar, anı silindikten sonra da sahibine bağlı kalmalıdır; `users`'a `RESTRICT` bir anahtar, kullanıcının anıları silindikten sonra hesabın silinmesini engellerdi, başka bir silme kuralı ise yukarıdaki kuralla yasaktır. Bu yüzden tablonun temizlenmesi veritabanına değil, aşağıdaki hesap silme adımına bırakılır. Yabancı anahtar olmadığı için `everyForeignKeyRestrictsDeletes` bu sütunu denetlemez; yeni bir istisna ancak bu ADR'ye gerekçesiyle yazılarak eklenir.
+- **Anı silme:** `MemoryService.delete` tek transaction içinde sırayla: anı satırını kilitleyerek sahipliği doğrular (ADR-0003); anının fotoğrafları için `file_cleanup_jobs` kayıtları ekler; `photos` satırlarını siler; anının oluşturma anahtarını (`client_request_id`) `retired_request_keys` tablosuna yazar (V6); en son `memories` satırını siler. Fiziksel dosyalar commit sonrasında temizleme işleyicisi tarafından silinir. Herhangi bir adım başarısız olursa hepsi geri alınır: kayıtlar ve dosyalar yerinde kalır, anahtar emekliye ayrılmaz.
+- **Silme adımları servis kodunda görünür kalır:** Anahtarı emekliye ayırmak için `memories` üzerinde bir `AFTER DELETE` tetikleyicisi de değerlendirildi (API dışından yapılan silmeyi de kapsardı). Seçilmedi, çünkü Seçenek 1'i reddetme gerekçesiyle aynı soruna yol açar: silme transaction'ının bir adımı servis kodunda görünmez olur ve transaction örneği eksik anlatılır. Bu projede veriyi yalnız uygulama siler.
+- **Hesap silme (ileride, KVKK talebi):** Aynı yol kullanıcı düzeyinde uygulanır: tüm anılar yukarıdaki gibi silinir, kullanıcının `retired_request_keys` satırları silinir, `sessions` satırları silinir, en son `users` satırı silinir; hepsi tek transaction'dadır. Emekli anahtar satırları yabancı anahtarla korunmadığı için bu adım unutulursa hata çıkmaz, sahipsiz satır kalır; hesap silme yazılırken bu adımın bir testle doğrulanması gerekir. Kişisel veri saklanmaz, yumuşak silme kullanılmaz.
 - Yedeklerdeki kopyaların saklama süresi ayrı bir operasyon kararıdır ve bu ADR'nin kapsamında değildir.
 
 ## Sonuçlar
 
 - Silme servisleri bağımlı kayıtları doğru sırayla silmek zorundadır; yanlış sıra `RESTRICT` hatasıyla yakalanır ve testte görünür.
 - Rollback testi (proje dokümanındaki kasıtlı hata senaryosu) tüm silme adımlarını kapsayabilir.
-- Kalıcı silme, anı ve fotoğrafın tekrar deneme anahtarlarını (`client_request_id`, `client_photo_id`) da siler. API sözleşmesi (ML-03) silinmiş kaynağın anahtarı tekrar gelirse yeni kayıt oluşturmayıp 409 `IDEMPOTENCY_KEY_RETIRED` döndürmeyi istediği için, ilgili özellik geliştirilirken emekli anahtarlar ayrı bir tabloda tutulmalıdır. Bu tablo içerik değil yalnızca kullanıcı kimliği, kapsam ve anahtarı saklar; hesap silmede kullanıcının diğer kayıtlarıyla aynı transaction'da silinir.
+- Kalıcı silme, anı ve fotoğrafın tekrar deneme anahtarlarını (`client_request_id`, `client_photo_id`) da siler. API sözleşmesi (ML-03) silinmiş kaynağın anahtarı tekrar gelirse yeni kayıt oluşturmayıp 409 `IDEMPOTENCY_KEY_RETIRED` döndürmeyi ister. Anılar için bu, V6'daki `retired_request_keys` tablosuyla uygulanmıştır: tablo içerik değil yalnız sahip, kapsam (`MEMORY_CREATE`) ve anahtarı saklar; anı oluşturma, emekli bir anahtarla gelen isteği 409 ile reddeder. Fotoğraf silme ucu henüz yoktur; eklendiğinde fotoğraf anahtarları aynı tabloya yeni bir kapsamla yazılır.
 - Geri alma (çöp kutusu) özelliği istenirse bu karar yeni bir ADR ile yeniden değerlendirilir.

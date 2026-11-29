@@ -5,9 +5,9 @@ import com.memorylane.core.network.Cancellable;
 import com.memorylane.core.network.ResultCallback;
 import com.memorylane.core.network.Tagged;
 
-/** Remote memories over HTTP; serves the list, create, detail and edit screens. */
-public final class MemoryRepository
-        implements MemoryListRepository, MemoryCreateRepository, MemoryDetailRepository, MemoryEditRepository {
+/** Remote memories over HTTP; serves the list, create, detail, edit and delete screens. */
+public final class MemoryRepository implements MemoryListRepository, MemoryCreateRepository,
+        MemoryDetailRepository, MemoryEditRepository, MemoryDeleteRepository {
     private final MemoryApi api;
     private final ApiCaller caller;
 
@@ -23,8 +23,14 @@ public final class MemoryRepository
     }
 
     @Override
-    public Cancellable list(String authorization, int page, ResultCallback<MemoryApi.Page> callback) {
-        return caller.enqueue(api.list(authorization, page), callback);
+    public Cancellable list(String authorization, int page, String query, String category,
+                            ResultCallback<MemoryApi.Page> callback) {
+        return caller.enqueue(api.list(authorization, page, blankToNull(query), blankToNull(category)), callback);
+    }
+
+    /** A blank filter is no filter: it is left out of the URL instead of being sent empty. */
+    private static String blankToNull(String value) {
+        return value == null || value.trim().isEmpty() ? null : value;
     }
 
     @Override
@@ -37,5 +43,10 @@ public final class MemoryRepository
     public Cancellable updateMemory(String authorization, String memoryId, String ifMatch, MemoryApi.Draft draft,
                                     ResultCallback<MemoryApi.Detail> callback) {
         return caller.enqueue(api.update(authorization, memoryId, ifMatch, draft), callback);
+    }
+
+    @Override
+    public Cancellable deleteMemory(String authorization, String memoryId, ResultCallback<Void> callback) {
+        return caller.enqueue(api.delete(authorization, memoryId), callback);
     }
 }

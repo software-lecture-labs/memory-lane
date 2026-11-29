@@ -244,7 +244,7 @@ public class SessionLogoutTest {
         CountDownLatch done = new CountDownLatch(1);
 
         // No token passed by the caller: the container's interceptor supplies it.
-        app.getMemoryRepository().list(null, 0, result -> {
+        app.getMemoryRepository().list(null, 0, null, null, result -> {
             answer.set(result);
             done.countDown();
         });

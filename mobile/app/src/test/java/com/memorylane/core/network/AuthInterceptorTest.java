@@ -331,10 +331,10 @@ public class AuthInterceptorTest {
                 .setBody("{\"code\":\"INVALID_SESSION\",\"message\":\"x\"}"));
 
         // A null @Header value is omitted by Retrofit, so the interceptor supplies the session.
-        retrofit.create(MemoryApi.class).list(null, 0).execute();
+        retrofit.create(MemoryApi.class).list(null, 0, null, null).execute();
         retrofit.create(AuthApi.class).login(new AuthRequest("a@example.com", "pw")).execute();
         assertTrue(store.isActive());
-        retrofit.create(MemoryApi.class).list(null, 0).execute();
+        retrofit.create(MemoryApi.class).list(null, 0, null, null).execute();
 
         assertEquals("Bearer " + TOKEN, sentAuthorization());
         assertNull(sentAuthorization());
@@ -350,7 +350,7 @@ public class AuthInterceptorTest {
         server.enqueue(new MockResponse().setResponseCode(200)
                 .setBody("{\"content\":[],\"hasNext\":false}"));
 
-        retrofit.create(MemoryApi.class).list(null, 0).execute();
+        retrofit.create(MemoryApi.class).list(null, 0, null, null).execute();
 
         assertNull(sentAuthorization());
     }

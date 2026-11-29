@@ -2,18 +2,27 @@ package com.memorylane.backend.memory;
 
 import com.memorylane.backend.RequiresDocker;
 import com.memorylane.backend.SharedPostgres;
+import com.memorylane.backend.auth.AuthService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -23,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class MemoryIntegrationTest {
     @Value("${local.server.port}") int port;
     @Autowired ObjectMapper json;
+    @Autowired AuthService auth;
     private final HttpClient http = HttpClient.newHttpClient();
 
     @DynamicPropertySource
@@ -90,6 +100,92 @@ class MemoryIntegrationTest {
                 .path("totalElements").asInt());
         assertEquals(1, json.readTree(send("GET", "/memories?q=%C4%B1%C5%9F%C4%B1k", owner, null, null).body())
                 .path("totalElements").asInt());
+    }
+
+    @Test
+    void categoryFilterReturnsOnlyThatCategoryAndCountsOnlyItsRows() throws Exception {
+        String owner = account();
+        for (String title : List.of("Gezi 1", "Gezi 2", "Gezi 3")) memory(owner, title, "", "TRAVEL");
+        memory(owner, "Aile", "", "FAMILY");
+        memory(owner, "Diğer", "", "OTHER");
+
+        var first = list(owner, "?category=TRAVEL&size=2");
+        var second = list(owner, "?category=TRAVEL&size=2&page=1");
+        assertEquals(3, first.path("totalElements").asInt());
+        assertEquals(2, first.path("totalPages").asInt());
+        assertTrue(first.path("hasNext").asBoolean());
+        assertEquals(1, second.path("content").size());
+        var titles = new HashSet<>(titles(first));
+        titles.addAll(titles(second));
+        assertEquals(Set.of("Gezi 1", "Gezi 2", "Gezi 3"), titles);
+        first.path("content").forEach(row -> assertEquals("TRAVEL", row.path("category").asString()));
+        assertEquals(5, list(owner, "").path("totalElements").asInt());
+    }
+
+    @Test
+    void searchAndCategoryTogetherReturnOnlyMemoriesMatchingBoth() throws Exception {
+        String owner = account();
+        memory(owner, "Sahil gezisi", "", "TRAVEL");
+        memory(owner, "Sahil kahvaltısı", "", "FAMILY");
+        memory(owner, "Dağ yürüyüşü", "", "TRAVEL");
+
+        var page = list(owner, "?q=sahil&category=TRAVEL");
+        assertEquals(List.of("Sahil gezisi"), titles(page));
+        assertEquals(1, page.path("totalElements").asInt());
+    }
+
+    @Test
+    void searchMatchesTheDescriptionToo() throws Exception {
+        String owner = account();
+        memory(owner, "Pazar", "Boğaz'da yürüdük.", "OTHER");
+        memory(owner, "Pazartesi", "Okula gittik.", "SCHOOL");
+
+        assertEquals(List.of("Pazar"), titles(list(owner, "?q=" + encode("BOĞAZ"))));
+        assertEquals(List.of(), titles(list(owner, "?q=" + encode("deniz"))));
+    }
+
+    @Test
+    void foreignMemoriesNeverAppearInSearchOrCategoryResults() throws Exception {
+        String owner = account();
+        String other = account();
+        String own = memory(owner, "Ortak başlık", "Ortak açıklama", "FRIENDS");
+        String foreign = memory(other, "Ortak başlık", "Ortak açıklama", "FRIENDS");
+
+        for (String query : List.of("?q=ortak", "?q=" + encode("açıklama"), "?category=FRIENDS",
+                "?q=ortak&category=FRIENDS")) {
+            var mine = list(owner, query);
+            assertEquals(1, mine.path("totalElements").asInt(), query);
+            assertEquals(own, mine.path("content").get(0).path("id").asString(), query);
+            assertEquals(foreign, list(other, query).path("content").get(0).path("id").asString(), query);
+        }
+    }
+
+    @Test
+    void unknownOrLowercaseCategoryIsRejected() throws Exception {
+        String owner = account();
+        for (String category : List.of("SPACE", "travel", encode("Gezi"))) {
+            assertError(400, "INVALID_INPUT", send("GET", "/memories?category=" + category, owner, null, null));
+        }
+    }
+
+    @Test
+    void tooLongSearchIsRejectedAndBlankSearchIsNoFilter() throws Exception {
+        String owner = account();
+        memory(owner, "Bir", "", "OTHER");
+        memory(owner, "İki", "", "TRAVEL");
+
+        assertError(400, "INVALID_INPUT", send("GET", "/memories?q=" + "a".repeat(101), owner, null, null));
+        assertEquals(0, list(owner, "?q=" + "a".repeat(100)).path("totalElements").asInt());
+        assertEquals(2, list(owner, "?q=%20%20%20").path("totalElements").asInt());
+    }
+
+    @Test
+    void invalidPagingIsRejected() throws Exception {
+        String owner = account();
+        for (String query : List.of("?page=-1", "?size=0", "?size=101")) {
+            assertError(400, "INVALID_INPUT", send("GET", "/memories" + query, owner, null, null));
+        }
+        assertEquals(100, list(owner, "?size=100").path("size").asInt());
     }
 
     @Test
@@ -305,6 +401,41 @@ class MemoryIntegrationTest {
     private HttpResponse<String> create(String token, String key, String title) throws Exception {
         return send("POST", "/memories", token, key,
                 json.writeValueAsString(java.util.Map.of("title", title, "memoryDate", "2026-01-01")));
+    }
+
+    private String memory(String token, String title, String description, String category) throws Exception {
+        var response = send("POST", "/memories", token, UUID.randomUUID().toString(), json.writeValueAsString(Map.of(
+                "title", title, "description", description, "memoryDate", "2026-01-01", "category", category)));
+        assertEquals(201, response.statusCode(), response.body());
+        return json.readTree(response.body()).path("id").asString();
+    }
+
+    private JsonNode list(String token, String query) throws Exception {
+        var response = send("GET", "/memories" + query, token, null, null);
+        assertEquals(200, response.statusCode(), response.body());
+        return json.readTree(response.body());
+    }
+
+    private static List<String> titles(JsonNode page) {
+        List<String> titles = new ArrayList<>();
+        page.path("content").forEach(row -> titles.add(row.path("title").asString()));
+        return titles;
+    }
+
+    private static String encode(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8);
+    }
+
+    /**
+     * A fresh account and its bearer token, made through AuthService rather than HTTP: the auth
+     * limiter allows 20 register/login requests per minute and the HTTP tests of this class
+     * already use most of them. The session is a real one, checked by the same filter.
+     */
+    private String account() {
+        String email = UUID.randomUUID() + "@example.test";
+        String password = "Test için uzun parola 2026";
+        auth.register(email, password);
+        return auth.login(email, password).accessToken();
     }
 
     private String session(String email, boolean register) throws Exception {

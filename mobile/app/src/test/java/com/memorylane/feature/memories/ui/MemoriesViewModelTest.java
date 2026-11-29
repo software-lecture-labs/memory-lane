@@ -332,6 +332,139 @@ public class MemoriesViewModelTest {
         assertEquals(MemoryListUiState.Status.LOADING, status());
     }
 
+    // --- Search and category ---
+
+    @Test
+    public void searchOrCategoryChangeRestartsFromTheFirstPage() {
+        signIn();
+        repository.last().succeed(List.of(memory("p1", "2024-06-01")), true);
+        viewModel.loadMore();
+        repository.last().succeed(List.of(memory("p2", "2024-01-15")), true);
+
+        viewModel.setQuery("sahil");
+        assertEquals(0, repository.last().page);
+        assertEquals(MemoryListUiState.Status.LOADING, status());
+        repository.last().succeed(List.of(memory("s1", "2024-05-01")), true);
+        assertEquals("Rows of the old filter are dropped", List.of("year:2024", "memory:s1"), keys(state().getItems()));
+
+        viewModel.loadMore();
+        assertEquals(1, repository.last().page);
+        viewModel.setCategory("TRAVEL");
+        assertEquals(0, repository.last().page);
+    }
+
+    @Test
+    public void searchAndCategoryAreSentTogetherAndKeptByLoadMoreAndRefresh() {
+        signIn();
+        viewModel.updateFilters("  sahil  ", "TRAVEL");
+        assertFilters("sahil", "TRAVEL", repository.last());
+        repository.last().succeed(List.of(memory("p1", "2024-06-01")), true);
+
+        viewModel.loadMore();
+        assertEquals(1, repository.last().page);
+        assertFilters("sahil", "TRAVEL", repository.last());
+        repository.last().succeed(List.of(memory("p2", "2024-01-15")), false);
+
+        viewModel.refresh();
+        assertEquals(0, repository.last().page);
+        assertFilters("sahil", "TRAVEL", repository.last());
+        assertEquals("sahil", state().getQuery());
+        assertEquals("TRAVEL", state().getCategory());
+        assertTrue(state().hasActiveFilters());
+    }
+
+    @Test
+    public void clearingTheFiltersLoadsTheFullListAgain() {
+        signIn();
+        viewModel.updateFilters("sahil", "FAMILY");
+        repository.last().succeed(List.of(memory("s1", "2024-05-01")), false);
+
+        viewModel.clearFilters();
+
+        assertEquals(0, repository.last().page);
+        assertFilters(null, null, repository.last());
+        repository.last().succeed(FakeMemoryListRepository.sampleMemories(), false);
+        assertEquals(MemoryListUiState.Status.CONTENT, status());
+        assertFalse(state().hasActiveFilters());
+        assertNull(state().getQuery());
+        assertNull(state().getCategory());
+    }
+
+    @Test
+    public void lateAnswerForAnOlderSearchNeverReplacesTheCurrentOne() {
+        signIn();
+        FakeMemoryListRepository.Request unfiltered = repository.last();
+        viewModel.setQuery("sa");
+        FakeMemoryListRepository.Request older = repository.last();
+        viewModel.setQuery("sahil");
+        FakeMemoryListRepository.Request current = repository.last();
+
+        assertTrue(unfiltered.isCancelled());
+        assertTrue(older.isCancelled());
+        current.succeed(List.of(memory("fresh", "2024-08-01")), false);
+        older.succeed(List.of(memory("stale", "2024-01-01")), false);
+        unfiltered.fail(ApiError.network());
+
+        assertEquals(MemoryListUiState.Status.CONTENT, status());
+        assertEquals(List.of("year:2024", "memory:fresh"), keys(state().getItems()));
+        assertEquals("sahil", state().getQuery());
+    }
+
+    @Test
+    public void noMatchWithActiveFiltersIsEmptyAndKeepsTheFilters() {
+        signIn();
+        viewModel.updateFilters("yok", "SCHOOL");
+        repository.last().succeed(List.of(), false);
+
+        assertEquals(MemoryListUiState.Status.EMPTY, status());
+        assertTrue(state().hasActiveFilters());
+        assertEquals("yok", state().getQuery());
+        assertEquals("SCHOOL", state().getCategory());
+    }
+
+    @Test
+    public void unchangedBlankOrUnknownFiltersSendNothing() {
+        signIn();
+        viewModel.setQuery("   ");
+        viewModel.setCategory("");
+        viewModel.setCategory("SPACE");
+        assertEquals("Blank or unknown values are no change", 1, repository.requests.size());
+
+        viewModel.setQuery("sahil");
+        viewModel.setQuery(" sahil ");
+        viewModel.setCategory("travel");
+        assertEquals("Same search again and a lowercase code are no change", 2, repository.requests.size());
+        assertFilters("sahil", null, repository.last());
+    }
+
+    @Test
+    public void searchIsCutToTheApiLimit() {
+        signIn();
+        String emoji = new String(Character.toChars(0x1F600));
+
+        viewModel.setQuery(emoji.repeat(150));
+
+        String sent = repository.last().query;
+        assertEquals(MemoriesViewModel.MAX_QUERY_LENGTH, sent.codePointCount(0, sent.length()));
+        assertEquals(emoji.repeat(100), sent);
+    }
+
+    @Test
+    public void aNewSessionStartsWithoutFiltersAndSignedOutIgnoresThem() {
+        signIn();
+        viewModel.updateFilters("sahil", "TRAVEL");
+
+        viewModel.setSession(SESSION_B);
+        assertFilters(null, null, repository.last());
+        assertFalse(state().hasActiveFilters());
+
+        viewModel.setSession(null);
+        int requests = repository.requests.size();
+        viewModel.setQuery("sahil");
+        assertEquals(requests, repository.requests.size());
+        assertFalse(state().hasActiveFilters());
+    }
+
     // --- Session expiry ---
 
     @Test
@@ -425,6 +558,11 @@ public class MemoriesViewModelTest {
         assertEquals(MemoryListUiState.Status.SIGNED_OUT, status());
         assertEquals(Boolean.TRUE, viewModel.sessionExpired().getValue());
         assertTrue(state().getItems().isEmpty());
+    }
+
+    private static void assertFilters(String query, String category, FakeMemoryListRepository.Request request) {
+        assertEquals(query, request.query);
+        assertEquals(category, request.category);
     }
 
     private MemoryListUiState state() { return viewModel.getState().getValue(); }

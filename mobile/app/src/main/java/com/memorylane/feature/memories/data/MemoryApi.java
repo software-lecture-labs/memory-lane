@@ -4,6 +4,7 @@ import java.util.List;
 
 import retrofit2.Call;
 import retrofit2.http.Body;
+import retrofit2.http.DELETE;
 import retrofit2.http.GET;
 import retrofit2.http.Header;
 import retrofit2.http.POST;
@@ -17,8 +18,17 @@ public interface MemoryApi {
     Call<Memory> create(@Header("Authorization") String session,
                         @Header("Idempotency-Key") String key, @Body Draft draft);
 
+    /**
+     * One page of the session user's memories, newest first. Retrofit leaves a null query value
+     * out of the URL, so a null {@code query} or {@code category} is no filter; both together
+     * narrow the list (AND). Values are percent-encoded by Retrofit.
+     *
+     * @param query    search term for titles and descriptions, at most 100 characters, or null
+     * @param category API code such as {@code TRAVEL}, never the Turkish label, or null
+     */
     @GET("api/v1/memories")
-    Call<Page> list(@Header("Authorization") String session, @Query("page") int page);
+    Call<Page> list(@Header("Authorization") String session, @Query("page") int page,
+                    @Query("q") String query, @Query("category") String category);
 
     /** 200 MemoryDetail with a strong {@code ETag}; missing and foreign memories are both 404. */
     @GET("api/v1/memories/{id}")
@@ -32,6 +42,10 @@ public interface MemoryApi {
     @PUT("api/v1/memories/{id}")
     Call<Detail> update(@Header("Authorization") String session, @Path("id") String id,
                         @Header("If-Match") String ifMatch, @Body Draft draft);
+
+    /** 204 after the memory, its photos and (after commit) their files are deleted; 404 MEMORY_NOT_FOUND. */
+    @DELETE("api/v1/memories/{id}")
+    Call<Void> delete(@Header("Authorization") String session, @Path("id") String id);
 
     /**
      * Write body shared by POST and PUT. Null fields are left out of the JSON (Gson default), and

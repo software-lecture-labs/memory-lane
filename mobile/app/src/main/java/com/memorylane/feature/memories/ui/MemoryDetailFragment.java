@@ -51,6 +51,8 @@ public class MemoryDetailFragment extends Fragment {
     private final PagerSnapHelper pager = new PagerSnapHelper();
     /** The memory the gallery was built for; a re-delivered state keeps the page the user is on. */
     @Nullable private MemoryApi.Detail shownMemory;
+    /** The gallery's photos in gallery order; the full-screen viewer opens with the same list. */
+    private List<MemoryApi.Photo> shownPhotos = new ArrayList<>();
     private int photoCount;
     private int currentPhoto;
 
@@ -81,6 +83,9 @@ public class MemoryDetailFragment extends Fragment {
         binding.detailBack.setOnClickListener(button -> close());
         binding.detailBackToList.setOnClickListener(button -> close());
         binding.detailEdit.setOnClickListener(button -> openEditor());
+        binding.detailDelete.setOnClickListener(button -> openDeletePanel());
+        getChildFragmentManager().setFragmentResultListener(MemoryDeleteSheet.RESULT_DELETED,
+                getViewLifecycleOwner(), (key, result) -> onDeleted());
         binding.detailZoomHint.setOnClickListener(hint -> openPhotoViewer(currentPhoto));
         pager.attachToRecyclerView(binding.detailPhotos);
         binding.detailPhotos.addOnScrollListener(new RecyclerView.OnScrollListener() {
@@ -155,12 +160,13 @@ public class MemoryDetailFragment extends Fragment {
         binding.detailGallery.setVisibility(state.hasPhotos() ? View.VISIBLE : View.GONE);
         if (memory != shownMemory) {
             shownMemory = memory;
-            bindGallery(memory);
+            shownPhotos = state.getPhotos();
+            bindGallery(shownPhotos);
         }
     }
 
-    private void bindGallery(MemoryApi.Detail memory) {
-        photoCount = memory.photos().size();
+    private void bindGallery(List<MemoryApi.Photo> photos) {
+        photoCount = photos.size();
         if (photoCount == 0) {
             binding.detailPhotos.setAdapter(null);
             return;
@@ -172,7 +178,7 @@ public class MemoryDetailFragment extends Fragment {
                 - 2 * resources.getDimensionPixelSize(R.dimen.memory_detail_frame_padding);
         int height = resources.getDimensionPixelSize(R.dimen.memory_detail_photo_height);
         binding.detailPhotos.setAdapter(new MemoryPhotoAdapter(app.getPhotoImageLoader(), viewModel.memoryId(),
-                memory.photos(), Math.max(width, 1), height, this::openPhotoViewer));
+                photos, Math.max(width, 1), height, this::openPhotoViewer));
         buildDots();
         currentPhoto = 0;
         showCurrentPhoto();
@@ -226,7 +232,7 @@ public class MemoryDetailFragment extends Fragment {
         MemoryApi.Detail memory = shownMemory;
         if (memory == null || position < 0 || position >= photoCount) return;
         List<String> photoIds = new ArrayList<>();
-        for (MemoryApi.Photo photo : memory.photos()) photoIds.add(photo.id());
+        for (MemoryApi.Photo photo : shownPhotos) photoIds.add(photo.id());
         NavController navController = NavHostFragment.findNavController(this);
         NavDestination current = navController.getCurrentDestination();
         // A fast double tap delivers a second click after the first navigation; it is ignored.
@@ -244,6 +250,31 @@ public class MemoryDetailFragment extends Fragment {
         if (current == null || current.getId() != R.id.memoryDetailFragment) return;
         navController.navigate(R.id.action_memoryDetailFragment_to_memoryEditFragment,
                 MemoryEditFragment.arguments(viewModel.memoryId()));
+    }
+
+    /** Shows the delete confirmation for the memory on screen; a second tap does not open another. */
+    private void openDeletePanel() {
+        MemoryApi.Detail memory = shownMemory;
+        if (memory == null || getChildFragmentManager().findFragmentByTag(MemoryDeleteSheet.TAG) != null) return;
+        MemoryDeleteSheet.forMemory(viewModel.memoryId(), memory.title(), memory.memoryDate(),
+                memory.photos().size(), memory.coverPhotoId()).show(getChildFragmentManager(), MemoryDeleteSheet.TAG);
+    }
+
+    /**
+     * The memory is gone: the timeline refreshes and announces it (if it is on the back stack;
+     * a detail opened from the map has none and the map reloads its pins itself), then this
+     * screen closes.
+     */
+    private void onDeleted() {
+        NavController navController = NavHostFragment.findNavController(this);
+        try {
+            navController.getBackStackEntry(R.id.memoriesFragment).getSavedStateHandle()
+                    .set(MemoryDeleteSheet.RESULT_DELETED, true);
+        } catch (IllegalArgumentException notOnTheStack) {
+            Snackbar.make(requireActivity().findViewById(android.R.id.content),
+                    R.string.memory_deleted, Snackbar.LENGTH_SHORT).show();
+        }
+        close();
     }
 
     /**

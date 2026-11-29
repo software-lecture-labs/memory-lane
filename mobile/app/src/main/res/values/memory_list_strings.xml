@@ -22,6 +22,14 @@
     <string name="memory_list_sign_in">Giriş yap</string>
     <string name="memory_list_session_expired">Oturumun sona erdi. Devam etmek için tekrar giriş yap.</string>
 
+    <!-- Search and category filter (ML-17) -->
+    <string name="memory_list_search_hint">Başlık veya açıklamada ara</string>
+    <string name="memory_list_filters_description">Kategoriye göre filtrele</string>
+    <string name="memory_list_filter_all">Tümü</string>
+    <string name="memory_list_filtered_empty_title">Arama veya filtreye uygun anı bulunamadı</string>
+    <string name="memory_list_filtered_empty_message">Başka bir kelime ya da kategori dene.</string>
+    <string name="memory_list_clear_filters">Filtreleri Temizle</string>
+
     <!-- Year header: the year itself is shown as a number; this is what TalkBack reads. -->
     <string name="memory_list_year_description">%1$d yılındaki anılar</string>
 
