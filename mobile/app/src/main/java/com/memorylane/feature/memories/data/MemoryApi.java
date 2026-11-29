@@ -30,6 +30,15 @@ public interface MemoryApi {
     Call<Page> list(@Header("Authorization") String session, @Query("page") int page,
                     @Query("q") String query, @Query("category") String category);
 
+    /**
+     * Memories from earlier years on the same month and day (contract "Tarihte Bugün"), nearest
+     * year first, at most 20. No paging or filters; an empty {@code content} is a normal answer.
+     *
+     * @param date the device's local date as {@code YYYY-MM-DD}; the server never decides "today"
+     */
+    @GET("api/v1/memories/on-this-day")
+    Call<OnThisDay> onThisDay(@Header("Authorization") String session, @Query("date") String date);
+
     /** 200 MemoryDetail with a strong {@code ETag}; missing and foreign memories are both 404. */
     @GET("api/v1/memories/{id}")
     Call<Detail> detail(@Header("Authorization") String session, @Path("id") String id);
@@ -75,4 +84,10 @@ public interface MemoryApi {
                  String createdAt, String contentUrl) {}
 
     record Page(List<Memory> content, boolean hasNext) {}
+
+    /**
+     * "Tarihte Bugün" answer: {@code date} repeats the requested day; {@code truncated} is true
+     * when more than {@code limit} memories matched and only the nearest ones were returned.
+     */
+    record OnThisDay(String date, List<Memory> content, int limit, int returned, boolean truncated) {}
 }
