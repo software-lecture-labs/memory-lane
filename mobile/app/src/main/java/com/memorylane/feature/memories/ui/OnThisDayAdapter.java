@@ -20,7 +20,7 @@ import java.util.List;
 /**
  * Zero or one row above the memory list: the "Tarihte Bugün" card (ML-26). The fragment decides
  * whether it is shown; this adapter only draws it. The memories inside are a horizontal row
- * with its own adapter, kept across rebinds so their covers and scroll position stay.
+ * with its own adapter, attached only while the card is bound so it never serves two rows.
  */
 final class OnThisDayAdapter extends RecyclerView.Adapter<OnThisDayAdapter.Holder> {
     private final OnThisDayMemoryAdapter memories;
@@ -64,7 +64,6 @@ final class OnThisDayAdapter extends RecyclerView.Adapter<OnThisDayAdapter.Holde
         ItemOnThisDayBinding binding = ItemOnThisDayBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false);
         RecyclerView row = binding.onThisDayMemories;
         row.setLayoutManager(new OnThisDayLayoutManager(parent.getContext()));
-        row.setAdapter(memories);
         row.addItemDecoration(new ItemGap(parent.getResources().getDimensionPixelSize(R.dimen.on_this_day_item_gap)));
         new StartSnapHelper().attachToRecyclerView(row);
         ViewCompat.setAccessibilityHeading(binding.onThisDayTitle, true);
@@ -73,8 +72,22 @@ final class OnThisDayAdapter extends RecyclerView.Adapter<OnThisDayAdapter.Holde
 
     @Override
     public void onBindViewHolder(@NonNull Holder holder, int position) {
+        // The memories adapter is shared, so only the card on screen holds it (see onViewRecycled).
+        RecyclerView row = holder.binding.onThisDayMemories;
+        if (row.getAdapter() == null) row.setAdapter(memories);
         holder.binding.onThisDayCount.setText(holder.binding.getRoot().getResources()
                 .getQuantityString(R.plurals.on_this_day_count, count, count));
+    }
+
+    /**
+     * A hidden card's view may wait in the pool while a new one is shown; it lets go of the shared
+     * memories adapter so that adapter is never attached to two rows. Detaching also recycles its
+     * items, which cancels their cover downloads.
+     */
+    @Override
+    public void onViewRecycled(@NonNull Holder holder) {
+        super.onViewRecycled(holder);
+        holder.binding.onThisDayMemories.setAdapter(null);
     }
 
     static final class Holder extends RecyclerView.ViewHolder {
