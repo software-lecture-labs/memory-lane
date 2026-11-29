@@ -155,7 +155,9 @@ public class MemoryController {
     private static LocalDate day(String date) {
         if (date != null && DAY.matcher(date).matches()) {
             try {
-                return LocalDate.parse(date);
+                LocalDate day = LocalDate.parse(date);
+                // Year 0 parses in Java but PostgreSQL has no year 0, so make_date(0, 1, 1) would fail.
+                if (day.getYear() >= 1) return day;
             } catch (DateTimeParseException ignored) {
                 // Falls through: 2026-02-30 has the right form but is not a real date.
             }

@@ -132,7 +132,7 @@ class MemoryOnThisDayIntegrationTest {
     @Test
     void missingOrInvalidDateIsRefused() throws Exception {
         String token = api.registerAndLogin().token();
-        for (String query : List.of("", "?date=", "?date=2026-02-30", "?date=29-11-2026")) {
+        for (String query : List.of("", "?date=", "?date=2026-02-30", "?date=29-11-2026", "?date=0000-11-29")) {
             var response = api.get("/api/v1/memories/on-this-day" + query, token);
             assertEquals(400, response.statusCode(), query);
             assertTrue(response.body().contains("\"INVALID_INPUT\""), response.body());
