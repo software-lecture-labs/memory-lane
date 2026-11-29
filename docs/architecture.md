@@ -35,7 +35,7 @@ Kabul testleri: başarılı işlemde tüm kayıtlar commit olur; ikinci yazmada 
 
 ### Veritabanı entegrasyon testleri (ML-21)
 
-Testler ortak Supabase veritabanına hiç bağlanmaz. Testcontainers her çalıştırmada ayrı bir PostgreSQL 17 açar, şemayı Flyway kurar, test bitince container silinir. Her test kendi rastgele e-postalı hesaplarını oluşturur. Bu yüzden bir testin anıları başka bir testin sonucunu etkilemez, ve bir hesabın verisinin başka hesaba görünmediği ayrıca test edilir.
+`./gradlew test` ile çalıştırılan testler ortak Supabase veritabanına bağlanmaz: Gradle testleri geçici bir çalışma klasöründe başlatır, bu yüzden `backend/.env` okunmaz. Bir test editörden (VS Code, IntelliJ) `backend/` klasöründe çalıştırılırsa `.env` okunabilir; bu yüzden testler Gradle ile çalıştırılmalıdır. Testcontainers her çalıştırmada ayrı bir PostgreSQL 17 açar, şemayı Flyway kurar, test bitince container silinir. Her test kendi rastgele e-postalı hesaplarını oluşturur. Bu yüzden bir testin anıları başka bir testin sonucunu etkilemez, ve bir hesabın verisinin başka hesaba görünmediği ayrıca test edilir.
 
 | Kart maddesi | Kanıt testi |
 | --- | --- |
@@ -64,7 +64,9 @@ Rollback kanıtını tek başına göstermek için:
 
 `--rerun`, kod değişmediğinde Gradle'ın testleri "UP-TO-DATE" sayıp atlamasını önler; komut her çalıştırmada testleri gerçekten yeniden koşturur.
 
-Bu testlerde fotoğraf satırları silindikten sonra kasıtlı bir hata üretilir. Test, anının, fotoğraf satırlarının ve dosyaların yerinde kaldığını, silme anahtarının da kaydedilmediğini doğrular.
+İki test rollback'i farklı yollarla kanıtlar:
+- `MemoryDeleteIntegrationTest.failureAfterPhotosWereDeletedRollsBackEverything`: veritabanına geçici bir trigger eklenir; anının fotoğraf satırları silindikten sonra anının kendi satırı silinirken kasıtlı bir hata üretilir. Test, anının, fotoğraf satırlarının ve dosyaların yerinde kaldığını doğrular.
+- `RetiredRequestKeyIntegrationTest.aDeleteThatRollsBackRetiresNothing`: silme işlemi bir transaction içinde çalıştırılır ve transaction bilerek geri alınır (`setRollbackOnly`). Test, silme anahtarının kaydedilmediğini ve aynı anahtarla gelen isteğin anıyı yeniden bulduğunu doğrular.
 
 ## Fotoğraf yükleme ve saklama (ML-09)
 
