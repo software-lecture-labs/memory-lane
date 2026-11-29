@@ -16,6 +16,7 @@
         app:cardBackgroundColor="@color/ml_lavender"
         app:cardCornerRadius="@dimen/on_this_day_radius"
         app:cardElevation="0dp"
+        app:contentPadding="0dp"
         app:strokeColor="@color/on_this_day_glass"
         app:strokeWidth="@dimen/on_this_day_stroke">
 

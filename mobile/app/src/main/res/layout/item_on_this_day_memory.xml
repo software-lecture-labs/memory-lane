@@ -15,6 +15,7 @@
     app:cardBackgroundColor="@color/ml_surface"
     app:cardCornerRadius="@dimen/on_this_day_item_radius"
     app:cardElevation="0dp"
+    app:contentPadding="0dp"
     app:strokeColor="@color/memory_card_stroke"
     app:strokeWidth="@dimen/ml_stroke_thin">
 
