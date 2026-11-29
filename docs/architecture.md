@@ -59,8 +59,10 @@ cd backend
 Rollback kanıtını tek başına göstermek için:
 
 ```powershell
-.\gradlew.bat test --tests "*MemoryDeleteIntegrationTest*" --tests "*RetiredRequestKeyIntegrationTest*"
+.\gradlew.bat test --rerun --tests "*MemoryDeleteIntegrationTest*" --tests "*RetiredRequestKeyIntegrationTest*"
 ```
+
+`--rerun`, kod değişmediğinde Gradle'ın testleri "UP-TO-DATE" sayıp atlamasını önler; komut her çalıştırmada testleri gerçekten yeniden koşturur.
 
 Bu testlerde fotoğraf satırları silindikten sonra kasıtlı bir hata üretilir. Test, anının, fotoğraf satırlarının ve dosyaların yerinde kaldığını, silme anahtarının da kaydedilmediğini doğrular.
 
