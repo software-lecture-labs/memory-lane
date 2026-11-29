@@ -31,7 +31,42 @@ ML-27 hesap/oturum akışı controller, service ve repository olarak ayrılmış
 
 Kalıcı veri katmanı eklendiğinde bir kullanım senaryosunun tüm yazmaları service katmanındaki tek transaction sınırında yürütülmelidir. Spring transaction yönetimi ve `@Transactional` kullanılacaktır; checked exception rollback kuralları açıkça seçilmelidir. Dış HTTP çağrıları uzun DB transaction'ı içinde tutulmamalıdır. Auth akışı için ağır parola hesabı bu sınırın dışındadır: AuthService transaction başlatmaz; tek hesap/oturum yazmaları AuthRepository'de kısa transaction'larla yapılır. Birden çok anı/fotoğraf yazmasını atomik yapan service transaction'ı kuralı ilgili özellikler için korunur.
 
-Kabul testleri: başarılı işlemde tüm kayıtlar commit olur; ikinci yazmada hata üretildiğinde ilk yazma da rollback olur; eşzamanlı güncellemede veri kaybı engellenir (örneğin optimistic locking); yetkisiz erişimde hiçbir kayıt değişmez. Üretimde kullanılacak DB ile entegrasyon testi gerekir. PostgreSQL bağlantısı ve şema kuruldu; ML-27 hesap/oturum repository yazmaları kısa transaction içindedir; Argon2 encode/verify işlemi transaction dışında ve ortak Semaphore sınırı altındadır. Anı silme ve çoklu yazmanın rollback'i ML-13'te `MemoryDeleteIntegrationTest` ile doğrulanır: fotoğraf satırları silindikten sonra kasıtlı hata üretilir, anı, fotoğraf kayıtları ve dosyalar yerinde kalır. Optimistic locking ML-21 görevinde doğrulanacaktır.
+Kabul testleri: başarılı işlemde tüm kayıtlar commit olur; ikinci yazmada hata üretildiğinde ilk yazma da rollback olur; eşzamanlı güncellemede veri kaybı engellenir (örneğin optimistic locking); yetkisiz erişimde hiçbir kayıt değişmez. Üretimde kullanılacak DB ile entegrasyon testi gerekir. PostgreSQL bağlantısı ve şema kuruldu; ML-27 hesap/oturum repository yazmaları kısa transaction içindedir; Argon2 encode/verify işlemi transaction dışında ve ortak Semaphore sınırı altındadır. Anı silme ve çoklu yazmanın rollback'i ML-13'te `MemoryDeleteIntegrationTest` ile doğrulanır: fotoğraf satırları silindikten sonra kasıtlı hata üretilir, anı, fotoğraf kayıtları ve dosyalar yerinde kalır. Eşzamanlı güncellemede veri kaybının engellendiği (version sütunu ve `If-Match` ile optimistic locking) ML-21 kapsamında aşağıdaki tabloda gösterilen testle doğrulanır.
+
+### Veritabanı entegrasyon testleri (ML-21)
+
+`./gradlew test` ile çalıştırılan testler ortak Supabase veritabanına bağlanmaz: Gradle testleri geçici bir çalışma klasöründe başlatır, bu yüzden `backend/.env` okunmaz. Bir test editörden (VS Code, IntelliJ) `backend/` klasöründe çalıştırılırsa `.env` okunabilir; bu yüzden testler Gradle ile çalıştırılmalıdır. Testcontainers her çalıştırmada ayrı bir PostgreSQL 17 açar, şemayı Flyway kurar, test bitince container silinir. Her test kendi rastgele e-postalı hesaplarını oluşturur. Bu yüzden bir testin anıları başka bir testin sonucunu etkilemez, ve bir hesabın verisinin başka hesaba görünmediği ayrıca test edilir.
+
+| Kart maddesi | Kanıt testi |
+| --- | --- |
+| Ayrı test veritabanı | `SharedPostgres` (Testcontainers), `DatabaseMigrationTest`: boş veritabanı migration ile kurulur |
+| CRUD | `MemoryIntegrationTest`: `createReplayAndReadOnlyAsOwnerAfterSigningInAgain`, `detailReturnsTheMemoryWithAStrongEtagOnlyToItsOwner`, `putReplacesTheMemoryOnlyWithItsCurrentTagAndRefusalsWriteNothing`; `MemoryDeleteIntegrationTest.deleteRemovesMemoryPhotoRowsAndTheirFiles` |
+| FK | `SchemaRulesTest`: `everyForeignKeyRestrictsDeletes`, `memoryWithPhotosIsDeletedOnlyAfterItsPhotos`, `userIsDeletedOnlyAfterItsMemoriesAndSessions` |
+| Transaction başarısı | `MemoryDeleteIntegrationTest.deleteRemovesMemoryPhotoRowsAndTheirFiles`: anı ve fotoğraf satırları birlikte silinir, dosyalar commit'ten sonra kaldırılır; `RetiredRequestKeyIntegrationTest.retryWithTheKeyOfADeletedMemoryIsRefusedAndBringsNothingBack`: aynı silmede anının anahtarı da kaydedilir |
+| Transaction rollback | `MemoryDeleteIntegrationTest.failureAfterPhotosWereDeletedRollsBackEverything`, `RetiredRequestKeyIntegrationTest.aDeleteThatRollsBackRetiresNothing`; reddedilen istekler hiçbir şey yazmaz (`createFormRulesAreEnforcedOverHttpAndRejectedRequestsWriteNothing`) |
+| Eşzamanlı güncelleme | `putReplacesTheMemoryOnlyWithItsCurrentTagAndRefusalsWriteNothing`: aynı etiketle gelen iki PUT'tan yalnız biri yazar, diğeri 412 alır |
+| Tarih | `MemoryInputTest` (gelecek tarih reddi, 29 Şubat), `createFormRulesAreEnforcedOverHttpAndRejectedRequestsWriteNothing` (29 Şubat veritabanına aynen yazılır), `listIsOrderedByMemoryDateAndSameDayMemoriesPageWithoutGapsOrRepeats` (liste `memoryDate DESC, id DESC`; aynı günün anıları sayfalar arasında tekrar etmez, atlanmaz) |
+| Filtre | `MemoryIntegrationTest`: `turkishSearchFiltersBeforePaginationAndTreatsWildcardsLiterally`, `categoryFilterReturnsOnlyThatCategoryAndCountsOnlyItsRows`, `searchAndCategoryTogetherReturnOnlyMemoriesMatchingBoth` |
+| Hesap verisinin izolasyonu | `TwoAccountAccessIntegrationTest.listSearchAndMapNeverShowAnotherAccountsMemory`, `OwnershipIntegrationTest` |
+
+Tekrarlanabilir komut (Docker açıkken; CI'da her PR'da çalışır):
+
+```powershell
+cd backend
+.\gradlew.bat test
+```
+
+Rollback kanıtını tek başına göstermek için:
+
+```powershell
+.\gradlew.bat test --rerun --tests "*MemoryDeleteIntegrationTest*" --tests "*RetiredRequestKeyIntegrationTest*"
+```
+
+`--rerun`, kod değişmediğinde Gradle'ın testleri "UP-TO-DATE" sayıp atlamasını önler; komut her çalıştırmada testleri gerçekten yeniden koşturur.
+
+İki test rollback'i farklı yollarla kanıtlar:
+- `MemoryDeleteIntegrationTest.failureAfterPhotosWereDeletedRollsBackEverything`: veritabanına geçici bir trigger eklenir; anının fotoğraf satırları silindikten sonra anının kendi satırı silinirken kasıtlı bir hata üretilir. Test, anının, fotoğraf satırlarının ve dosyaların yerinde kaldığını doğrular.
+- `RetiredRequestKeyIntegrationTest.aDeleteThatRollsBackRetiresNothing`: silme işlemi bir transaction içinde çalıştırılır ve transaction bilerek geri alınır (`setRollbackOnly`). Test, silme anahtarının kaydedilmediğini ve aynı anahtarla gelen isteğin anıyı yeniden bulduğunu doğrular.
 
 ## Fotoğraf yükleme ve saklama (ML-09)
 
