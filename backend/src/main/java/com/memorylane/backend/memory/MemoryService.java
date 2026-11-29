@@ -41,7 +41,7 @@ public class MemoryService {
     private static final String LATITUDE = "latitude";
     private static final String LONGITUDE = "longitude";
 
-    private static final String SUMMARY = """
+    static final String SUMMARY = """
             SELECT m.*, (SELECT count(*) FROM photos WHERE memory_id = m.id) AS photo_count,
                 (SELECT id FROM photos WHERE memory_id = m.id ORDER BY position LIMIT 1) AS cover_photo_id
             FROM memories m WHERE m.owner_id = :owner
@@ -218,7 +218,7 @@ public class MemoryService {
                 }).list();
     }
 
-    private static Summary summary(ResultSet row) throws SQLException {
+    static Summary summary(ResultSet row) throws SQLException {
         Double latitude = row.getObject(LATITUDE, Double.class);
         var location = latitude == null ? null : new MemoryInput.Location(latitude, row.getDouble(LONGITUDE));
         return new Summary(row.getObject("id", UUID.class), row.getString(TITLE),
