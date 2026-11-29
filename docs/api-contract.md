@@ -91,6 +91,7 @@ Token 32 güvenli rastgele bayttan URL-safe Base64 olarak üretilir; 43 karakter
 | PUT | `/memories/{id}` | `If-Match` zorunlu; 200 güncel MemoryDetail (ETag'siz); oturumsuz 401, bulunamayan/yabancı anı 404, eksik başlık 428, `*`/liste/bozuk ya da başka anının etiketi 400 `INVALID_PRECONDITION`, eski veya zayıf etiket 412, geçersiz alan 400 `INVALID_INPUT` |
 | DELETE | `/memories/{id}` | 204; bulunamayan/yabancı anı 404 |
 | GET | `/memories/map` | 200, konumlu anıların sayfalamadan bağımsız noktaları |
+| GET | `/memories/on-this-day` | 200, önceki yıllarda aynı ay ve güne ait anılar (Tarihte Bugün) |
 
 Oluşturma/düzenleme isteği:
 
