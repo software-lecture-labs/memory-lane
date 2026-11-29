@@ -28,6 +28,8 @@ import java.util.UUID;
 @Service
 public class PhotoService {
     static final int MAX_PHOTOS_PER_MEMORY = 5;
+    /** Name of the memory id parameter (:memory) in this service's SQL. */
+    private static final String MEMORY_PARAM = "memory";
 
     private static final Logger log = LoggerFactory.getLogger(PhotoService.class);
 
@@ -60,7 +62,7 @@ public class PhotoService {
         // A retry is answered before the limit check, so repeating an upload that already
         // succeeded never counts as a sixth photo (contract, "Kısmi başarı ve tekrar deneme" 5).
         var previous = jdbc.sql("SELECT * FROM photos WHERE memory_id = :memory AND client_photo_id = :key")
-                .param("memory", memoryId).param("key", key)
+                .param(MEMORY_PARAM, memoryId).param("key", key)
                 .query((row, number) -> new Previous(photo(row), row.getString("content_sha256")))
                 .optional();
         if (previous.isPresent()) {
@@ -72,7 +74,7 @@ public class PhotoService {
         }
 
         long count = jdbc.sql("SELECT count(*) FROM photos WHERE memory_id = :memory")
-                .param("memory", memoryId).query(Long.class).single();
+                .param(MEMORY_PARAM, memoryId).query(Long.class).single();
         if (count >= MAX_PHOTOS_PER_MEMORY) {
             throw PhotoRejected.limitReached();
         }
@@ -86,7 +88,7 @@ public class PhotoService {
                 VALUES (:memory, :key, :sha256, :storageKey, :type, :size,
                     (SELECT coalesce(max(position) + 1, 0) FROM photos WHERE memory_id = :memory))
                 RETURNING *
-                """).param("memory", memoryId).param("key", key).param("sha256", file.sha256())
+                """).param(MEMORY_PARAM, memoryId).param("key", key).param("sha256", file.sha256())
                 .param("storageKey", storageKey).param("type", file.contentType())
                 .param("size", (long) file.bytes().length)
                 .query((row, number) -> photo(row)).single();
@@ -94,7 +96,7 @@ public class PhotoService {
         // (contract, "Eşzamanlı güncelleme"). The row is already locked by lockMemory. Replays
         // returned above and refused uploads change nothing, so they keep the version.
         jdbc.sql("UPDATE memories SET version = version + 1 WHERE id = :memory")
-                .param("memory", memoryId).update();
+                .param(MEMORY_PARAM, memoryId).update();
         return new Uploaded(saved, false);
     }
 
@@ -102,7 +104,7 @@ public class PhotoService {
     public List<Photo> list(UUID owner, UUID memoryId) {
         guard.requireMemory(owner, memoryId);
         return jdbc.sql("SELECT * FROM photos WHERE memory_id = :memory ORDER BY position")
-                .param("memory", memoryId).query((row, number) -> photo(row)).list();
+                .param(MEMORY_PARAM, memoryId).query((row, number) -> photo(row)).list();
     }
 
     @Transactional(readOnly = true)
