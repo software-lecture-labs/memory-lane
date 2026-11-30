@@ -158,6 +158,21 @@ public class OnThisDayViewModelTest {
     }
 
     @Test
+    public void newSessionHidesThePreviousAccountsCardAtOnceAndAsksWithTheNewSession() {
+        viewModel.start(SESSION);
+        repository.last().succeed(FakeMemoryOnThisDayRepository.answer(TODAY, NEARER));
+        assertEquals(OnThisDayUiState.Status.CONTENT, state().getStatus());
+
+        viewModel.start("Bearer token-b");
+
+        assertEquals("hidden before the new answer", OnThisDayUiState.Status.HIDDEN, state().getStatus());
+        assertTrue(state().getMemories().isEmpty());
+        assertEquals(2, repository.requests.size());
+        assertEquals("Bearer token-b", repository.last().authorization);
+        assertEquals(TODAY, repository.last().date);
+    }
+
+    @Test
     public void signingOutCancelsTheRequestAndHidesTheCard() {
         viewModel.start(SESSION);
         repository.last().succeed(FakeMemoryOnThisDayRepository.answer(TODAY, NEARER));

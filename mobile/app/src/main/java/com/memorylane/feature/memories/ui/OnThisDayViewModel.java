@@ -62,11 +62,13 @@ public final class OnThisDayViewModel extends ViewModel {
     /**
      * Follows the current session. The same session on the same day again (a recreated view)
      * keeps what is shown and sends nothing; a new session or a new day loads again; null hides
-     * the card without a request.
+     * the card without a request. A new session hides the card at once, so the previous account's
+     * memories never stay on screen while the new account's answer is awaited.
      */
     public void start(@Nullable String authorization) {
         LocalDate now = today.get();
-        if (started && Objects.equals(session, authorization) && now.equals(day)) return;
+        boolean sessionChanged = !Objects.equals(session, authorization);
+        if (started && !sessionChanged && now.equals(day)) return;
         started = true;
         session = authorization;
         if (authorization == null) {
@@ -74,6 +76,7 @@ public final class OnThisDayViewModel extends ViewModel {
             day = null;
             state.setValue(OnThisDayUiState.hidden());
         } else {
+            if (sessionChanged) state.setValue(OnThisDayUiState.hidden());
             request(now);
         }
     }
