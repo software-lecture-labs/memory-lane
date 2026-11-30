@@ -4,7 +4,7 @@ Memory Lane, kişisel bir anı defteridir. Kullanıcı hesap açar; anılarını
 
 Repo iki uygulamadan oluşur: Java + XML ile yazılmış bir **Android uygulaması** ve Java **Spring Boot REST API**. Veriler **PostgreSQL**'de tutulur. Proje bir ders kapsamında kontrollü demo olarak geliştirilir; mağaza yayını ve herkese açık hizmet planlanmaz.
 
-**İçindekiler:** [Proje yapısı](#proje-yapısı) · [Kapsam](#kapsam) · [Önkoşullar](#önkoşullar) · [Yapılandırma](#yapılandırma) · [Kurulum](#kurulum) · [Sunucu adresi](#mobil-uygulama-ve-sunucu-adresi) · [İlk deneme](#i̇lk-deneme) · [Testler ve kalite](#testler-ve-kalite) · [Mimari özeti](#mimari-özeti) · [Güvenlik](#güvenlik-hesap-oturum-ve-sahiplik) · [API özeti](#api-özeti) · [Bilinen eksikler](#bilinen-eksikler) · [Ortak Supabase](#ortak-postgresql--supabase)
+**İçindekiler:** [Proje yapısı](#proje-yapısı) · [Kapsam](#kapsam) · [Önkoşullar](#önkoşullar) · [Yapılandırma](#yapılandırma) · [Kurulum](#kurulum) · [Sunucu adresi](#mobil-uygulama-ve-sunucu-adresi) · [HTTPS](#https-ile-çalıştırma-ml-32) · [İlk deneme](#i̇lk-deneme) · [Testler ve kalite](#testler-ve-kalite) · [Mimari özeti](#mimari-özeti) · [Güvenlik](#güvenlik-hesap-oturum-ve-sahiplik) · [API özeti](#api-özeti) · [Bilinen eksikler](#bilinen-eksikler) · [Ortak Supabase](#ortak-postgresql--supabase)
 
 ## Proje yapısı
 
@@ -134,7 +134,36 @@ Pixel 7 API 34 emülatöründe aynı APK'nın soğuk açılışı (`adb shell am
 | Android emülatörü | `http://10.0.2.2:8080/` (varsayılan) | `10.0.2.2`, emülatörün içinden bilgisayarın `localhost`'udur; ayar gerekmez. |
 | Gerçek telefon | `http://<bilgisayarın yerel IP adresi>:8080/` | Telefon ve bilgisayar aynı Wi-Fi'de olmalı; IP'yi `ipconfig` ile bulun. Windows Güvenlik Duvarı 8080 portuna gelen bağlantıya izin vermelidir. |
 
-Düz `http` yalnız debug sürümde açıktır (`mobile/app/src/debug/AndroidManifest.xml`). Release sürüm `https://` adres ister; adres `http://` ise release build bilerek durur.
+Düz `http` yalnız debug sürümde açıktır (`mobile/app/src/debug/res/xml/network_security_config.xml`). Release sürüm `https://` adres ister; adres `http://` ise release build bilerek durur ve release ağ ayarı düz HTTP'yi reddeder.
+
+## HTTPS ile çalıştırma (ML-32)
+
+Varsayılan geliştirme düzeni düz HTTP'dir. Kimlik bilgilerinin şifreli gitmesi istendiğinde (sunum, telefonla deneme) backend HTTPS ile açılır. Sertifika doğrulaması hiçbir aşamada kapatılmaz: bunun yerine bir **yerel sertifika otoritesi (CA)** üretilir ve yalnız geliştirme cihazına kurulur.
+
+**1. Sertifikaları üretin** (Git Bash, `backend` klasöründe; telefon için bilgisayarın yerel IP'sini ekleyin):
+
+```bash
+sh scripts/yerel-tls.sh 192.168.1.34
+```
+
+Dosyalar Git dışındaki `backend/storage/tls` klasörüne yazılır. `ca.crt` cihaza kurulacak sertifikadır. `ca.key` yalnız sizde kalır; paylaşmayın, repoya koymayın. Sertifika `localhost`, `127.0.0.1`, `10.0.2.2` ve verdiğiniz IP'ler için geçerlidir; başka bir adresle bağlanan istemci bağlantıyı reddeder.
+
+**2. Backend'i HTTPS ile açın.** Betiğin yazdığı satırları `backend/.env` dosyasına ekleyin:
+
+```properties
+SERVER_PORT=8443
+server.ssl.bundle=memorylane
+spring.ssl.bundle.pem.memorylane.keystore.certificate=file:storage/tls/server.crt
+spring.ssl.bundle.pem.memorylane.keystore.private-key=file:storage/tls/server.key
+```
+
+Açılışta logda `Tomcat started on port 8443 (https)` görünür. Kontrol: `curl --cacert storage/tls/ca.crt https://localhost:8443/api/health`. Windows'un `curl`'ü yerel CA için iptal listesi arayıp bulamadığında reddeder; `--ssl-no-revoke` ekleyin. Bu yalnız iptal listesi aramasını kapatır, sertifika ve adres doğrulaması sürer.
+
+**3. CA'yı cihaza kurun.** `ca.crt` dosyasını cihaza kopyalayın (emülatör için `adb push storage/tls/ca.crt /sdcard/Download/memorylane-ca.crt`). Ardından cihazın ayarlarında **Settings → Security & privacy → More security & privacy → Encryption & credentials → Install a certificate → CA certificate** yolunu izleyin (Android 14 emülatöründeki adlar; dil ve üreticiye göre değişebilir), uyarıda **Install anyway** deyip dosyayı seçin. Android'in uyarısı yerindedir: bir CA'yı kuran cihaz, o CA'nın imzaladığı her sertifikaya güvenir. Bu yüzden yerel CA'yı yalnız geliştirme ve sunum cihazına kurun; işiniz bitince **Encryption & credentials → Trusted credentials → User** sekmesinden kaldırın.
+
+**4. Uygulamayı HTTPS adresiyle derleyin.** `mobile/local.properties` içinde `memorylane.apiBaseUrl=https://10.0.2.2:8443/` (emülatör) veya `https://<yerel IP>:8443/` (telefon).
+
+**Güven zinciri:** Debug sürümü sistemin CA'larına ve cihaza kullanıcının kurduğu CA'lara güvenir (`debug-overrides`); release sürümü yalnız sistemin CA'larına güvenir ve düz HTTP'yi reddeder (`mobile/app/src/main/res/xml/network_security_config.xml`). Uygulama kodu sertifika veya ad doğrulamasına müdahale etmez; bunu `NetworkSecurityConfigTest` denetler. Gerçek bir yayında backend, genel bir CA'nın (örneğin Let's Encrypt) imzaladığı sertifikayla çalışır ve cihaza bir şey kurulmaz.
 
 ## İlk deneme
 
@@ -143,6 +172,16 @@ Düz `http` yalnız debug sürümde açıktır (`mobile/app/src/debug/AndroidMan
 3. Anıya dokunup detayını, galerisini ve tam ekran fotoğrafı açın; **Anıyı Düzenle** ile değiştirin.
 4. Uygulamayı kapatıp açın: token yalnız bellekte tutulduğu için yeniden giriş istenir.
 5. **Profil → Çıkış yap** ile çıkıp B ile girin: B'nin listesinde, aramasında ve haritasında A'nın anısı görünmez.
+
+### Demo hesapları
+
+Sunum için iki hesabı ve örnek anılarını API üzerinden tek komutla oluşturabilirsiniz (Git Bash, repo kökünde, backend açıkken). Parolalar repoda tutulmaz, ortam değişkeninden okunur:
+
+```bash
+DEMO_A_PASSWORD='<15+ karakter>' DEMO_B_PASSWORD='<15+ karakter>' bash backend/scripts/demo-hesaplari.sh
+```
+
+Betik `demo-a@example.test` hesabına 3, `demo-b@example.test` hesabına 2 anı ekler ve sonunda iki hesabın birbirinin anılarını listede göremediğini, kimlikle de açamadığını (404) doğrular. Tekrar çalıştırmak güvenlidir; anılar sabit anahtarla gönderildiği için çift kayıt oluşmaz, uygulamada silinmiş bir demo anısı geri getirilmez. Varsayılan adres `http://localhost:8080`'dir ve betik yalnız yerel adrese yazar; ortak Supabase'e bağlı bir backend'e yanlışlıkla demo verisi yazılmasın diye uzak adres için `DEMO_ALLOW_REMOTE=1` gerekir. HTTPS için `DEMO_API_URL=https://localhost:8443 DEMO_CA_CERT=backend/storage/tls/ca.crt` ekleyin.
 
 ## Testler ve kalite
 
@@ -229,11 +268,22 @@ Tüm iş uçları `/api/v1` altındadır; `/api/v1/auth/` dışındakiler `Autho
 
 Başka hesaba ait ve var olmayan anı/fotoğraf aynı `404` yanıtını alır.
 
+## Teslim güvenliği kanıtları (ML-32)
+
+| Kabul kriteri | Kanıt |
+| --- | --- |
+| Kimlik bilgileri için HTTPS çalışır | `HttpsIntegrationTest`: backend yukarıdaki `.env` ayarlarıyla HTTPS sunar; sertifikaya güvenen istemci kayıt olup giriş yapar; TLS portundaki düz HTTP API yanıtı almaz. |
+| Sertifika doğrulama kapatılmaz | `HttpsIntegrationTest`: sertifikaya güvenmeyen istemci ve sertifikada olmayan bir adla bağlanan istemci reddedilir. `NetworkSecurityConfigTest`: release yalnız sistem CA'larına güvenir, kodda `TrustManager` veya `HostnameVerifier` yoktur. |
+| Giriş sınırlaması test edilir | `AuthIntegrationTest`: altıncı hatalı giriş HTTP üzerinden 429, `RATE_LIMITED` ve `Retry-After` alır, pencere bitince açılır; IP sınırı hatalı biçimli istekleri de sayar. `AuthLimiterTest`: eşzamanlı hatalı denemeler hesap kotasını (5) aşamaz, başarılı giriş sayacı sıfırlar. |
+| Şifre ve token loglarda yoktur | `AuthBodyLoggingIntegrationTest`: Spring web logları TRACE iken bile parola ve token loga yazılmaz. `ErrorLoggingTest`: hata logları oturum token'ını ve sorgu metnini içermez. |
+| Repoda gerçek parola yoktur | Parolalar `.env` ve ortam değişkenlerinde, `.gitignore` ile dışarıda; repoda yalnız parolasız örnekler var. Bütün Git geçmişi `gitleaks` ile tarandı (51 dal, 292 commit): 4 bulgunun dördü de test sabiti veya sözleşmedeki örnek değer, gerçek sır yok. |
+| Demo iki hesabın ayrıldığını gösterir | `backend/scripts/demo-hesaplari.sh` sonunda ayrımı denetler; `TwoAccountAccessIntegrationTest` ve `OwnershipIntegrationTest` bütün korumalı uçları iki hesapla sınar. |
+
 ## Bilinen eksikler
 
 - **Fotoğraf silme:** `DELETE /api/v1/memories/{id}/photos/{photoId}` sözleşmede tanımlı, henüz uygulanmadı. Anı silindiğinde fotoğrafları da silinir. Bu uç eklendiğinde silinen fotoğrafın tekrar deneme anahtarı da emekliye ayrılmalıdır; bunun için `ck_retired_request_keys_scope` kısıtı yeni bir migration ile genişletilir ([ADR-0002](docs/adr/0002-silme-politikasi.md)).
 - **Statik analiz:** Araç ve kalite kapısı henüz kurulmadı (yukarıda [Testler ve kalite](#testler-ve-kalite)).
-- **HTTPS:** Yerel sunucu düz HTTP ile çalışır; TLS ve cihaz güven zinciri ML-32 kapsamındadır. Release mobil sürüm `https` adres ister.
+- **HTTPS:** Varsayılan geliştirme düzeni düz HTTP'dir; HTTPS yerel bir CA ile açılır ([HTTPS ile çalıştırma](#https-ile-çalıştırma-ml-32)). Gerçek bir yayın için genel bir CA'nın sertifikası gerekir; bu proje herkese açık bir dağıtım yapmaz.
 - **Tek sunucu varsayımı:** Giriş sınırlama sayaçları bellektedir ve yeniden başlatmada sıfırlanır; proxy arkasında IP sınırı ortaklaşabilir ([Proxy varsayımı](#proxy-varsayımı)). Fotoğraf dosyaları backend'in diskindedir; birden çok backend dosyaları paylaşmaz ([Fotoğraf dosyaları](#fotoğraf-dosyaları)).
 - **Konum:** Yalnız koordinat tutulur; yer adı/adres çözümlemesi yapılmaz.
 - **Mobil oturum:** Token yalnız bellekte tutulur; uygulama kapanınca yeniden giriş gerekir. Bu bilinçli bir karardır (kalıcı giriş ve refresh token kapsam dışı).
@@ -262,7 +312,7 @@ Ortak Supabase şeması 28.11.2026 itibarıyla V6'dadır (V3–V6 bu yöntemle, 
 
 Kayıtta e-posta kırpılıp küçük harfe çevrilir; parola 15–128 Unicode karakterdir, kırpılmaz. Argon2id (19 MiB, 2 geçiş, 1 paralellik) parola özeti; 32 rastgele bayttan üretilen 24 saatlik tokenın yalnız SHA-256 özeti PostgreSQL'e yazılır. Ham parola/token loglanmaz. Yanıtlar `Cache-Control: no-store` taşır.
 
-Auth gövdesi 8 KiB ile, kayıt/giriş denemeleri gerçek bağlantı IP'si başına 20/dakika ile sınırlıdır. Login için normalize e-posta başına beş başarısız denemeden sonra pencere bitene kadar 429/Retry-After döner. Başarılı giriş hesabın başarısızlık sayacını sıfırlar. Sayaçlar bu kontrollü, tek sunuculu demo için bellektedir; yeniden başlatmada sıfırlanır ve birden çok sunucu arasında paylaşılmaz. Proxy başlıklarına güvenilmez; proxy kullanımı ayrıca yapılandırılmalıdır. HTTPS dağıtımı ML-32, iş kaynaklarının sahiplik denetimi ML-29 kapsamındadır.
+Auth gövdesi 8 KiB ile, kayıt/giriş denemeleri gerçek bağlantı IP'si başına 20/dakika ile sınırlıdır. Login için normalize e-posta başına beş başarısız denemeden sonra pencere bitene kadar 429/Retry-After döner. Başarılı giriş hesabın başarısızlık sayacını sıfırlar. Sayaçlar bu kontrollü, tek sunuculu demo için bellektedir; yeniden başlatmada sıfırlanır ve birden çok sunucu arasında paylaşılmaz. Proxy başlıklarına güvenilmez; proxy kullanımı ayrıca yapılandırılmalıdır. HTTPS kurulumu [HTTPS ile çalıştırma](#https-ile-çalıştırma-ml-32) bölümünde, iş kaynaklarının sahiplik denetimi ML-29 kapsamındadır.
 
 Mevcut Flyway `users`/`sessions` şeması, UserAccount/UserSession JPA eşlemeleri ve dar `AuthRepository` ile kullanılır. `INSERT ... ON CONFLICT` eşzamanlı kayıtta tek hesap üretir; parola hesaplaması transaction dışındadır; hesap ekleme, oturum oluşturma ve iptal yalnız repository'deki kısa transaction'lar içinde çalışır. Session–User ilişkisi çoktan-biredir; JPA şemayı değiştirmez, Flyway şemasını doğrular. API biçimleri [sözleşmede](docs/api-contract.md), çalıştırma/test komutları yukarıdadır. Auth entegrasyon testleri HTTP uçlarını gerçek PostgreSQL üzerinde kontrol eder; Docker yoksa yalnız yerelde atlanır, CI'da zorunludur.
 
