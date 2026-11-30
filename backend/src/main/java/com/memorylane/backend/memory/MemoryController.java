@@ -7,9 +7,12 @@ import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
 import java.time.Clock;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 /**
  * HTTP side of the memory endpoints (docs/api-contract.md, "Anı endpointleri"): create, paged
@@ -20,14 +23,19 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/memories")
 public class MemoryController {
+    private static final Pattern DAY = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
+
     private final MemoryService memories;
     private final MemoryMapService map;
+    private final MemoryOnThisDayService onThisDay;
     private final Clock clock;
 
     /** The owner comes only from the session (SessionAuthenticationFilter + @CurrentUser, ADR-0003). */
-    public MemoryController(MemoryService memories, MemoryMapService map, Clock clock) {
+    public MemoryController(MemoryService memories, MemoryMapService map, MemoryOnThisDayService onThisDay,
+                            Clock clock) {
         this.memories = memories;
         this.map = map;
+        this.onThisDay = onThisDay;
         this.clock = clock;
     }
 
@@ -63,6 +71,25 @@ public class MemoryController {
         }
         String term = searchTerm(query, category);
         return ResponseEntity.ok().header("Cache-Control", "no-store").body(map.points(owner, term, category));
+    }
+
+    /**
+     * Contract "Tarihte Bugün": the client sends its local date; no paging or filters. Those
+     * parameters are refused rather than ignored, so a client never believes it read a subset.
+     */
+    @GetMapping("/on-this-day")
+    ResponseEntity<MemoryOnThisDayService.Result> onThisDay(
+            @CurrentUser UUID owner,
+            @RequestParam(name = "date", required = false) String date,
+            @RequestParam(name = "page", required = false) String page,
+            @RequestParam(name = "size", required = false) String size,
+            @RequestParam(name = "q", required = false) String query,
+            @RequestParam(name = "category", required = false) String category) {
+        if (page != null || size != null || query != null || category != null) {
+            throw new IllegalArgumentException("Tarihte Bugün sayfalanmaz ve filtrelenmez.");
+        }
+        return ResponseEntity.ok().header("Cache-Control", "no-store")
+                .body(onThisDay.memories(owner, day(date)));
     }
 
     @GetMapping
@@ -122,6 +149,20 @@ public class MemoryController {
     private static String searchTerm(String query, String category) {
         if (!category.isEmpty()) MemoryInput.category(category);
         return MemoryInput.text(query.strip(), "", 100, "Arama");
+    }
+
+    /** A real calendar date in exactly YYYY-MM-DD form; anything else is 400 INVALID_INPUT. */
+    private static LocalDate day(String date) {
+        if (date != null && DAY.matcher(date).matches()) {
+            try {
+                LocalDate day = LocalDate.parse(date);
+                // Year 0 parses in Java but PostgreSQL has no year 0, so make_date(0, 1, 1) would fail.
+                if (day.getYear() >= 1) return day;
+            } catch (DateTimeParseException ignored) {
+                // Falls through: 2026-02-30 has the right form but is not a real date.
+            }
+        }
+        throw new IllegalArgumentException("Tarih YYYY-MM-DD biçiminde gerçek bir tarih olmalıdır.");
     }
 
     private static UUID requestId(String key) {
