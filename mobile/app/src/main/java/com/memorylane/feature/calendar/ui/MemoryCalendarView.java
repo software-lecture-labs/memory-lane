@@ -49,6 +49,8 @@ public class MemoryCalendarView extends LinearLayout {
     private final DateTimeFormatter dayFormat;
     @Nullable private Listener listener;
     @Nullable private YearMonth shownMonth;
+    /** The day whose notes were last animated in; a refresh of the same day redraws them still. */
+    @Nullable private LocalDate shownDay;
 
     public MemoryCalendarView(Context context) {
         this(context, null);
@@ -104,6 +106,8 @@ public class MemoryCalendarView extends LinearLayout {
 
     private void renderSelected(MemoryCalendarUiState state) {
         LocalDate selected = state.getSelected();
+        boolean newDay = selected != null && !selected.equals(shownDay);
+        shownDay = selected;
         binding.calendarSelectedNotes.removeAllViews();
         if (selected == null) {
             binding.calendarSelectedDate.setText(R.string.calendar_pick_day);
@@ -125,7 +129,7 @@ public class MemoryCalendarView extends LinearLayout {
             boolean hasBody = !note.description().trim().isEmpty();
             row.calendarNoteBody.setText(hasBody ? note.description() : null);
             row.calendarNoteBody.setVisibility(hasBody ? View.VISIBLE : View.GONE);
-            Motion.riseIn(row.getRoot(), 40L * i);
+            if (newDay) Motion.riseIn(row.getRoot(), 40L * i);
         }
     }
 
