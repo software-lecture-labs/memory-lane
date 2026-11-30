@@ -54,10 +54,21 @@ public class AuthService {
                                         Character.isISOControl(character)
                                                 || Character.isWhitespace(character)
                                                 || Character.isSpaceChar(character));
-        if (hasInvalidCharacter
-                || normalized.length() > 254
-                || !normalized.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")) throw invalidInput();
+        if (hasInvalidCharacter || normalized.length() > 254 || !hasEmailShape(normalized)) throw invalidInput();
         return normalized;
+    }
+
+    /**
+     * One '@' with text before it, and a '.' after it that is neither the domain's first nor last
+     * character: the rule of the earlier pattern {@code [^\s@]+@[^\s@]+\.[^\s@]+} (whitespace is
+     * refused before this). Checked in one pass, without the pattern's backtracking.
+     */
+    private static boolean hasEmailShape(String value) {
+        int at = value.indexOf('@');
+        if (at <= 0 || at != value.lastIndexOf('@')) return false;
+        String domain = value.substring(at + 1);
+        int dot = domain.indexOf('.', 1);
+        return dot > 0 && dot < domain.length() - 1;
     }
 
     static void password(String password) {

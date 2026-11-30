@@ -253,6 +253,12 @@
         <item name="cornerSize">@dimen/on_this_day_cover_radius</item>
     </style>
 
+    <!-- Small square thumbnails; see memory_thumb_radius. -->
+    <style name="ShapeAppearance.MemoryLane.Thumb" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">@dimen/memory_thumb_radius</item>
+    </style>
+
     <style name="ShapeAppearance.MemoryLane.DetailPhoto" parent="">
         <item name="cornerFamily">rounded</item>
         <item name="cornerSize">@dimen/memory_detail_photo_radius</item>

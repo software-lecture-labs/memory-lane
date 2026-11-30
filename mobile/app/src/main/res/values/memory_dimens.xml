@@ -44,6 +44,9 @@
     <dimen name="memory_cover_radius">40dp</dimen>
     <dimen name="memory_cover_gap">12dp</dimen>
     <dimen name="memory_cover_badge_margin">10dp</dimen>
+    <!-- Small square thumbnails (delete panel, map card). The list cover's 40dp radius is more
+         than half of a 64dp or 72dp side, so it would cut these into a leaf shape. -->
+    <dimen name="memory_thumb_radius">16dp</dimen>
     <dimen name="memory_badge_padding_h">10dp</dimen>
     <dimen name="memory_icon_small">14dp</dimen>
 
