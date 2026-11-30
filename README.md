@@ -160,7 +160,7 @@ cd ..\mobile
 - **Öne çıkan testler:** transaction ve rollback (`MemoryDeleteIntegrationTest`: ara hatada anı ve fotoğraflar korunur), sahiplik ve iki hesap (`OwnershipIntegrationTest`, `TwoAccountAccessIntegrationTest`), auth (`AuthIntegrationTest`: süresi dolan ve iptal edilen token, eşzamanlı kayıt), şema kuralları (`SchemaRulesTest`), dosya temizliği (`PhotoFileCleanupIntegrationTest`).
 - **Mobil:** ViewModel, repository (MockWebServer) ve kural testleri JVM'de çalışır; Android lint uyarıları hata sayılır (`warningsAsErrors`).
 - **CI:** Her PR'da GitHub Actions *Verify* iş akışı backend ve mobil için yukarıdaki komutları çalıştırır; merge için ikisinin de geçmesi ve en az bir onay gerekir.
-- **Statik analiz:** Ders "A" notu bekler. Araç (SonarQube/SonarCloud adayı) henüz kurulmadı; durum ve kararlar [mimari belgesinde](docs/architecture.md#statik-analiz-a-hedefi). A alındığı iddia edilmez.
+- **Statik analiz:** Ders "A" notu bekler. Proje yerelde SonarQube Community 26.11 ile tarandı; ortak bir Sonar sunucusu ve repoda Sonar ayarı yoktur. #61 birleşmeden önceki ilk taramada notlar (güvenilirlik / güvenlik / sürdürülebilirlik / güvenlik incelemesi) backend için C / C / A / A, mobil için A / C / A / A idi; kod tekrarı iki tarafta da %0. Notları düşüren 9 bulgunun düzeltmeleri #61, #68, #75 ve fotoğraf yükleyici testi PR'larındadır; `MemoryService`'teki dinamik SQL bulgusu ayrı bir PR'da kapatılır. Son tarama bu PR'lar birleştikten sonra yapılır ve sonucu [mimari belgesine](docs/architecture.md#statik-analiz-a-hedefi) yazılır; o zamana kadar A alındığı iddia edilmez.
 
 Bir değişikliğin doğrulama sonucunun kaynağı ilgili PR açıklaması ve o commit'in GitHub Actions kontrolleridir; bu belge kalıcı kurulum bilgisini içerir.
 
