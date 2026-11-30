@@ -146,7 +146,9 @@ public class PhotoImageLoaderTest {
             @Override
             public MockResponse dispatch(@NonNull RecordedRequest request) {
                 String path = String.valueOf(request.getPath());
-                String id = path.replaceAll(".*/photos/([^/]+)/content", "$1");
+                // ".../photos/{id}/content": the id is the segment between the two fixed parts.
+                int start = path.indexOf("/photos/") + "/photos/".length();
+                String id = path.substring(start, path.indexOf("/content", start));
                 requested.add(id);
                 if (id.equals("p3") && !fileRestored.get()) {
                     return new MockResponse().setResponseCode(404)
