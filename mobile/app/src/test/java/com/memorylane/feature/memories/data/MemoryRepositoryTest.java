@@ -28,7 +28,7 @@ import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
 import okhttp3.mockwebserver.RecordedRequest;
 
-/** The remote MemoryRepository against local HTTP, through its list, create, detail and edit interfaces. */
+/** The remote MemoryRepository against local HTTP, through its list, create, detail, edit and on-this-day interfaces. */
 public class MemoryRepositoryTest {
     private static final String AUTHORIZATION = "Bearer sahte-test-tokeni";
     private static final String PAGE = "{\"content\":[{\"id\":\"m1\",\"title\":\"Bursa\","
@@ -64,6 +64,7 @@ public class MemoryRepositoryTest {
     private MemoryCreateRepository creator;
     private MemoryDetailRepository details;
     private MemoryEditRepository editor;
+    private MemoryOnThisDayRepository onThisDays;
 
     @Before
     public void setUp() throws IOException {
@@ -71,6 +72,7 @@ public class MemoryRepositoryTest {
         server.start();
         MemoryApi api = ApiClient.create(server.url("/").toString(), gson).create(MemoryApi.class);
         MemoryRepository remote = new MemoryRepository(api, new ApiCaller(gson));
+        onThisDays = remote;
         repository = remote;
         creator = remote;
         details = remote;
@@ -415,6 +417,88 @@ public class MemoryRepositoryTest {
 
         assertEquals("/api/v1/memories?page=0", server.takeRequest(5, TimeUnit.SECONDS).getPath());
         assertEquals("/api/v1/memories?page=0", server.takeRequest(5, TimeUnit.SECONDS).getPath());
+    }
+
+    private static final String ON_THIS_DAY = "{\"date\":\"2026-11-29\",\"content\":[{\"id\":\"m4\","
+            + "\"title\":\"Doğum günü kahvaltısı\",\"description\":\"Ailecek kahvaltı yaptık.\","
+            + "\"memoryDate\":\"2024-11-29\",\"category\":\"FAMILY\",\"emotion\":\"HAPPY\",\"location\":null,"
+            + "\"createdAt\":\"2024-11-29T10:00:00Z\",\"updatedAt\":\"2024-11-29T10:00:00Z\","
+            + "\"photoCount\":1,\"coverPhotoId\":\"p4\"}],\"limit\":20,\"returned\":1,\"truncated\":false}";
+
+    @Test
+    public void onThisDayRequestsTheDateWithTheSessionHeader() throws Exception {
+        server.enqueue(new MockResponse().setBody(ON_THIS_DAY));
+
+        onThisDay("2026-11-29");
+
+        RecordedRequest sent = server.takeRequest(5, TimeUnit.SECONDS);
+        assertNotNull(sent);
+        assertEquals("GET", sent.getMethod());
+        assertEquals("/api/v1/memories/on-this-day?date=2026-11-29", sent.getPath());
+        assertEquals(1, sent.getRequestUrl().querySize());
+        assertEquals(AUTHORIZATION, sent.getHeader("Authorization"));
+    }
+
+    @Test
+    public void onThisDayReadsTheDateLimitsAndEverySummaryField() throws Exception {
+        server.enqueue(new MockResponse().setBody(ON_THIS_DAY));
+
+        ApiResult<MemoryApi.OnThisDay> result = onThisDay("2026-11-29");
+
+        assertTrue(result.isSuccess());
+        MemoryApi.OnThisDay answer = result.getData();
+        assertNotNull(answer);
+        assertEquals("2026-11-29", answer.date());
+        assertEquals(20, answer.limit());
+        assertEquals(1, answer.returned());
+        assertFalse(answer.truncated());
+        assertEquals(List.of(new MemoryApi.Memory("m4", "Doğum günü kahvaltısı", "Ailecek kahvaltı yaptık.",
+                "2024-11-29", "FAMILY", "HAPPY", null, "2024-11-29T10:00:00Z", "2024-11-29T10:00:00Z",
+                1, "p4")), answer.content());
+    }
+
+    @Test
+    public void onThisDayWithoutMatchesIsAnEmptySuccessNotAnError() throws Exception {
+        server.enqueue(new MockResponse().setBody(
+                "{\"date\":\"2026-11-29\",\"content\":[],\"limit\":20,\"returned\":0,\"truncated\":false}"));
+
+        ApiResult<MemoryApi.OnThisDay> result = onThisDay("2026-11-29");
+
+        assertTrue(result.isSuccess());
+        assertNotNull(result.getData());
+        assertTrue(result.getData().content().isEmpty());
+        assertEquals(0, result.getData().returned());
+        assertFalse(result.getData().truncated());
+    }
+
+    @Test
+    public void onThisDayKeepsTheInvalidInputError() throws Exception {
+        server.enqueue(new MockResponse().setResponseCode(400).setBody(
+                "{\"code\":\"INVALID_INPUT\",\"message\":\"Tarih YYYY-MM-DD biçiminde gerçek bir tarih olmalıdır.\"}"));
+
+        ApiError error = onThisDay("2026-02-30").getError();
+
+        assertHttpError(400, "INVALID_INPUT", error);
+        assertEquals("Tarih YYYY-MM-DD biçiminde gerçek bir tarih olmalıdır.", error.getMessage());
+    }
+
+    @Test
+    public void onThisDayKeepsTheExpiredSessionError() throws Exception {
+        server.enqueue(new MockResponse().setResponseCode(401)
+                .setBody("{\"code\":\"INVALID_SESSION\",\"message\":\"Geçerli oturum gereklidir.\"}"));
+
+        assertHttpError(401, "INVALID_SESSION", onThisDay("2026-11-29").getError());
+    }
+
+    private ApiResult<MemoryApi.OnThisDay> onThisDay(String date) throws InterruptedException {
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<ApiResult<MemoryApi.OnThisDay>> holder = new AtomicReference<>();
+        onThisDays.onThisDay(AUTHORIZATION, date, result -> {
+            holder.set(result);
+            done.countDown();
+        });
+        assertTrue("request did not finish", done.await(20, TimeUnit.SECONDS));
+        return holder.get();
     }
 
     private ApiResult<MemoryApi.Page> await(int page) throws InterruptedException {

@@ -5,9 +5,9 @@ import com.memorylane.core.network.Cancellable;
 import com.memorylane.core.network.ResultCallback;
 import com.memorylane.core.network.Tagged;
 
-/** Remote memories over HTTP; serves the list, create, detail, edit and delete screens. */
+/** Remote memories over HTTP; serves the list, create, detail, edit and delete screens and "Tarihte Bugün". */
 public final class MemoryRepository implements MemoryListRepository, MemoryCreateRepository,
-        MemoryDetailRepository, MemoryEditRepository, MemoryDeleteRepository {
+        MemoryDetailRepository, MemoryEditRepository, MemoryDeleteRepository, MemoryOnThisDayRepository {
     private final MemoryApi api;
     private final ApiCaller caller;
 
@@ -31,6 +31,11 @@ public final class MemoryRepository implements MemoryListRepository, MemoryCreat
     /** A blank filter is no filter: it is left out of the URL instead of being sent empty. */
     private static String blankToNull(String value) {
         return value == null || value.trim().isEmpty() ? null : value;
+    }
+
+    @Override
+    public Cancellable onThisDay(String authorization, String date, ResultCallback<MemoryApi.OnThisDay> callback) {
+        return caller.enqueue(api.onThisDay(authorization, date), callback);
     }
 
     @Override

@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Tarihte Bugün" card at the top of the memory list (ML-26, Stitch "Tarihte Bugün Öne Çıkan
+     Kartı"): a lavender frame with the title and the "N Anı" count, then the memories of earlier
+     years on this day in a horizontal row that snaps each card to the start. -->
+<FrameLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingBottom="@dimen/on_this_day_bottom_gap">
+
+    <com.google.android.material.card.MaterialCardView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:cardBackgroundColor="@color/ml_lavender"
+        app:cardCornerRadius="@dimen/on_this_day_radius"
+        app:cardElevation="0dp"
+        app:contentPadding="0dp"
+        app:strokeColor="@color/on_this_day_glass"
+        app:strokeWidth="@dimen/on_this_day_stroke">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="@dimen/ml_space_md">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/ml_space_sm"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="@dimen/ml_space_xs">
+
+                <ImageView
+                    android:layout_width="@dimen/memory_icon_label"
+                    android:layout_height="@dimen/memory_icon_label"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_calendar"
+                    app:tint="@color/ml_primary" />
+
+                <TextView
+                    android:id="@+id/on_this_day_title"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/on_this_day_title_gap"
+                    android:layout_weight="1"
+                    android:text="@string/on_this_day_title"
+                    android:textAppearance="@style/TextAppearance.MemoryLane.Label.Bold"
+                    android:textSize="@dimen/ml_text_body_small"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/on_this_day_count"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/on_this_day_count_pill"
+                    android:paddingHorizontal="@dimen/on_this_day_count_padding_h"
+                    android:paddingVertical="@dimen/on_this_day_count_padding_v"
+                    android:textAppearance="@style/TextAppearance.MemoryLane.Label.Bold"
+                    android:textColor="@color/ml_primary"
+                    android:textSize="@dimen/on_this_day_text_small"
+                    android:textStyle="bold"
+                    tools:text="3 Anı" />
+            </LinearLayout>
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/on_this_day_memories"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:overScrollMode="never"
+                tools:itemCount="2"
+                tools:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+                tools:orientation="horizontal"
+                tools:listitem="@layout/item_on_this_day_memory" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+</FrameLayout>

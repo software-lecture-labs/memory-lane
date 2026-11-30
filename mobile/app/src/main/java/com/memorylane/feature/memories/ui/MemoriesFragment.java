@@ -45,6 +45,8 @@ public class MemoriesFragment extends Fragment {
     private MemoriesViewModel viewModel;
     private MemoryListAdapter listAdapter;
     private MemoryListFooterAdapter footerAdapter;
+    private OnThisDayViewModel onThisDay;
+    private OnThisDayAdapter onThisDayAdapter;
     @Nullable private MemoryListUiState.Status renderedStatus;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private SearchDebounce searchDebounce;
@@ -72,19 +74,27 @@ public class MemoriesFragment extends Fragment {
                 getString(R.string.memory_list_date_pattern), TURKISH), app.getPhotoImageLoader(),
                 coverWidth, coverHeight, this::openDetail);
         footerAdapter = new MemoryListFooterAdapter(viewModel::loadMore, viewModel::retry);
-        binding.memoryList.setAdapter(new ConcatAdapter(listAdapter, footerAdapter));
+        onThisDay = new ViewModelProvider(this, OnThisDayViewModel.factory(app.getOnThisDayRepository()))
+                .get(OnThisDayViewModel.class);
+        onThisDayAdapter = new OnThisDayAdapter(new OnThisDayMemoryAdapter(app.getPhotoImageLoader(),
+                getResources().getDimensionPixelSize(R.dimen.on_this_day_cover), this::openDetail));
+        // The "Tarihte Bugün" card is the first row, above the year headers and memory cards.
+        binding.memoryList.setAdapter(new ConcatAdapter(onThisDayAdapter, listAdapter, footerAdapter));
         binding.memoryList.addItemDecoration(new MemoryTimelineDecoration(requireContext(), listAdapter));
-        listAdapter.registerAdapterDataObserver(new RecyclerView.AdapterDataObserver() {
+        RecyclerView.AdapterDataObserver followTop = new RecyclerView.AdapterDataObserver() {
             @Override
             public void onItemRangeInserted(int positionStart, int itemCount) {
-                // LinearLayoutManager keeps the first visible row in place, so a memory added
-                // at the top (e.g. just created) would land above the viewport. Follow it only
-                // when the reader was already at the top; never jump while they scroll.
+                // LinearLayoutManager keeps the first visible row in place, so a row added at the
+                // top (a memory just created, or the "Tarihte Bugün" card arriving) would land
+                // above the viewport. Follow it only when the reader was already at the top;
+                // never jump while they scroll.
                 if (positionStart == 0 && binding != null && !binding.memoryList.canScrollVertically(-1)) {
                     binding.memoryList.scrollToPosition(0);
                 }
             }
-        });
+        };
+        listAdapter.registerAdapterDataObserver(followTop);
+        onThisDayAdapter.registerAdapterDataObserver(followTop);
         binding.memoryList.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrolled(@NonNull RecyclerView list, int dx, int dy) {
@@ -110,6 +120,7 @@ public class MemoriesFragment extends Fragment {
         });
 
         viewModel.getState().observe(getViewLifecycleOwner(), this::render);
+        onThisDay.getState().observe(getViewLifecycleOwner(), card -> renderOnThisDay());
         observeSavedMemories();
         viewModel.sessionExpired().observe(getViewLifecycleOwner(), expired -> {
             if (!Boolean.TRUE.equals(expired)) return;
@@ -180,6 +191,36 @@ public class MemoriesFragment extends Fragment {
         listAdapter.submitList(content ? state.getItems() : Collections.emptyList(),
                 () -> footerAdapter.submit(footer, footerMessage));
         renderFilters(state);
+        renderOnThisDay();
+    }
+
+    /**
+     * The "Tarihte Bugün" card joins two states: it shows only when its own state has memories
+     * and the list is not narrowed by a search or category (see {@link OnThisDayLabels#isShown}).
+     * Clearing the filters brings it back without a new request.
+     */
+    private void renderOnThisDay() {
+        OnThisDayUiState card = onThisDay.getState().getValue();
+        MemoryListUiState list = viewModel.getState().getValue();
+        if (card != null && list != null && OnThisDayLabels.isShown(card, list)) {
+            onThisDayAdapter.show(Objects.requireNonNull(card.getDate()), card.getMemories(), card.isTruncated());
+        } else {
+            onThisDayAdapter.hide();
+        }
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        // Follows the current session and the device's day: back on this tab after midnight, or
+        // after signing in again, the card asks for the new day; null hides it without a request.
+        onThisDay.start(app.authorization());
+    }
+
+    /** Reads the list and the "Tarihte Bugün" card again after a memory was saved or deleted. */
+    private void refreshMemories() {
+        viewModel.refresh();
+        onThisDay.refresh();
     }
 
     /**
@@ -305,7 +346,7 @@ public class MemoriesFragment extends Fragment {
                 .observe(getViewLifecycleOwner(), created -> {
                     if (!Boolean.TRUE.equals(created)) return;
                     results.set(MemoryCreateFragment.RESULT_CREATED, false);
-                    viewModel.refresh();
+                    refreshMemories();
                     Snackbar.make(binding.getRoot(), R.string.memory_create_saved, Snackbar.LENGTH_SHORT)
                             .setAnchorView(binding.memoryAdd)
                             .show();
@@ -314,14 +355,14 @@ public class MemoriesFragment extends Fragment {
                 .observe(getViewLifecycleOwner(), updated -> {
                     if (!Boolean.TRUE.equals(updated)) return;
                     results.set(MemoryEditFragment.RESULT_UPDATED, false);
-                    viewModel.refresh();
+                    refreshMemories();
                 });
         // ML-13: the detail screen deleted a memory and came back here.
         results.<Boolean>getLiveData(MemoryDeleteSheet.RESULT_DELETED, false)
                 .observe(getViewLifecycleOwner(), deleted -> {
                     if (!Boolean.TRUE.equals(deleted)) return;
                     results.set(MemoryDeleteSheet.RESULT_DELETED, false);
-                    viewModel.refresh();
+                    refreshMemories();
                     Snackbar.make(binding.getRoot(), R.string.memory_deleted, Snackbar.LENGTH_SHORT)
                             .setAnchorView(binding.memoryAdd)
                             .show();

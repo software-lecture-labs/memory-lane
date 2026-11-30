@@ -28,6 +28,7 @@ import com.memorylane.feature.map.data.MapApi;
 import com.memorylane.feature.map.data.MapRepository;
 import com.memorylane.feature.map.data.RemoteMapRepository;
 import com.memorylane.feature.memories.data.MemoryApi;
+import com.memorylane.feature.memories.data.MemoryOnThisDayRepository;
 import com.memorylane.feature.memories.data.MemoryRepository;
 import com.memorylane.feature.photos.data.DevicePhotoPreparer;
 import com.memorylane.feature.photos.data.PhotoApi;
@@ -126,6 +127,9 @@ public final class AppContainer {
     public AuthRepository getAuthRepository() { return authRepository; }
 
     public MemoryRepository getMemoryRepository() { return memoryRepository; }
+
+    /** The same remote memory repository, seen only through its "Tarihte Bugün" read. */
+    public MemoryOnThisDayRepository getOnThisDayRepository() { return memoryRepository; }
 
     public MapRepository getMapRepository() { return mapRepository; }
 

@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One memory on the "Tarihte Bugün" card: the 80dp cover (or a peach square with a book icon
+     when the memory has no photos), the "N yıl önce" pill with the date, and up to two lines of
+     title. The whole card opens the memory; its width is set from code (82% of the row, or the
+     full row for a single memory). -->
+<com.google.android.material.card.MaterialCardView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/on_this_day_item"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:clickable="true"
+    android:focusable="true"
+    app:cardBackgroundColor="@color/ml_surface"
+    app:cardCornerRadius="@dimen/on_this_day_item_radius"
+    app:cardElevation="0dp"
+    app:contentPadding="0dp"
+    app:strokeColor="@color/memory_card_stroke"
+    app:strokeWidth="@dimen/ml_stroke_thin">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:baselineAligned="false"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="@dimen/on_this_day_item_padding">
+
+        <FrameLayout
+            android:layout_width="@dimen/on_this_day_cover"
+            android:layout_height="@dimen/on_this_day_cover"
+            android:background="@drawable/on_this_day_cover_empty">
+
+            <ImageView
+                android:id="@+id/on_this_day_cover_icon"
+                android:layout_width="@dimen/on_this_day_cover_icon"
+                android:layout_height="@dimen/on_this_day_cover_icon"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_auto_stories"
+                app:tint="@color/ml_primary" />
+
+            <com.google.android.material.imageview.ShapeableImageView
+                android:id="@+id/on_this_day_cover"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:scaleType="centerCrop"
+                android:src="@color/memory_pink_soft"
+                android:visibility="gone"
+                app:shapeAppearance="@style/ShapeAppearance.MemoryLane.OnThisDayCover"
+                tools:visibility="visible" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/ml_space_sm"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/on_this_day_years"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/memory_pill_butter"
+                    android:paddingHorizontal="@dimen/on_this_day_count_padding_h"
+                    android:paddingVertical="@dimen/on_this_day_count_padding_v"
+                    android:textAppearance="@style/TextAppearance.MemoryLane.Label.Bold"
+                    android:textSize="@dimen/on_this_day_text_small"
+                    android:textStyle="bold"
+                    tools:text="2 yıl önce" />
+
+                <TextView
+                    android:id="@+id/on_this_day_date"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/ml_space_xs"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:gravity="end"
+                    android:maxLines="1"
+                    android:textAppearance="@style/TextAppearance.MemoryLane.Label"
+                    android:textColor="@color/ml_plum_muted"
+                    android:textSize="@dimen/on_this_day_text_small"
+                    tools:text="29 Kasım 2024" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/on_this_day_memory_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ml_space_xs"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:textAppearance="@style/TextAppearance.MemoryLane.Label.Bold"
+                android:textSize="@dimen/ml_text_body_small"
+                android:textStyle="bold"
+                tools:text="Bursa’da Bir Sonbahar Günü ve Kestane Şekeri Molası" />
+        </LinearLayout>
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>

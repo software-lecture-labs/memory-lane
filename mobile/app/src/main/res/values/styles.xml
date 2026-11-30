@@ -247,6 +247,12 @@
         <item name="cornerSize">@dimen/memory_cover_radius</item>
     </style>
 
+    <!-- "Tarihte Bugün" cover: 80dp square with 24dp corners (ML-26). -->
+    <style name="ShapeAppearance.MemoryLane.OnThisDayCover" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">@dimen/on_this_day_cover_radius</item>
+    </style>
+
     <!-- Small square thumbnails; see memory_thumb_radius. -->
     <style name="ShapeAppearance.MemoryLane.Thumb" parent="">
         <item name="cornerFamily">rounded</item>
