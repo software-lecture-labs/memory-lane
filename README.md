@@ -2,9 +2,56 @@
 
 Memory Lane, kişisel bir anı defteridir. Kullanıcı hesap açar; anılarını başlık, tarih, kategori, duygu, isteğe bağlı konum ve en fazla beş fotoğrafla kaydeder; zaman çizelgesinde, haritada ve aramayla geri bulur. Her hesabın verisi yalnızca kendisine görünür.
 
-Repo iki uygulamadan oluşur: Java + XML ile yazılmış bir **Android uygulaması** ve Java **Spring Boot REST API**. Veriler **PostgreSQL**'de tutulur. Proje bir ders kapsamında kontrollü demo olarak geliştirilir; mağaza yayını ve herkese açık hizmet planlanmaz.
+Repo iki uygulamadan oluşur: Java + XML ile yazılmış bir **Android uygulaması** ve Java **Spring Boot REST API**. Veriler **PostgreSQL**'de tutulur. Proje bir ders kapsamında geliştirilmiştir.
 
-**İçindekiler:** [Proje yapısı](#proje-yapısı) · [Kapsam](#kapsam) · [Önkoşullar](#önkoşullar) · [Yapılandırma](#yapılandırma) · [Kurulum](#kurulum) · [Sunucu adresi](#mobil-uygulama-ve-sunucu-adresi) · [HTTPS](#https-ile-çalıştırma-ml-32) · [İlk deneme](#i̇lk-deneme) · [Testler ve kalite](#testler-ve-kalite) · [Mimari özeti](#mimari-özeti) · [Güvenlik](#güvenlik-hesap-oturum-ve-sahiplik) · [API özeti](#api-özeti) · [Bilinen eksikler](#bilinen-eksikler) · [Ortak Supabase](#ortak-postgresql--supabase)
+**İçindekiler:** [Amaç](#projenin-amacı) · [Ekip](#ekip) · [Ekran görüntüleri](#ekran-görüntüleri) · [Proje yapısı](#proje-yapısı) · [Kapsam](#kapsam) · [Önkoşullar](#önkoşullar) · [Yapılandırma](#yapılandırma) · [Kurulum](#kurulum) · [Sunucu adresi](#mobil-uygulama-ve-sunucu-adresi) · [HTTPS](#https-ile-çalıştırma-ml-32) · [İlk deneme](#i̇lk-deneme) · [Testler ve kalite](#testler-ve-kalite) · [Mimari özeti](#mimari-özeti) · [Güvenlik](#güvenlik-hesap-oturum-ve-sahiplik) · [API özeti](#api-özeti) · [Bilinen eksikler](#bilinen-eksikler) · [Ortak Supabase](#ortak-postgresql--supabase)
+
+## Projenin amacı
+
+- **Kullanıcı için:** Anıları tek bir yerde, fotoğrafı, duygusu ve yeriyle saklamak; sonra zaman çizelgesinden, haritadan, takvimden ya da aramayla kolayca geri bulmak. "Tarihte Bugün" kartı, önceki yıllarda bugün yaşananları kendiliğinden hatırlatır.
+- **Güvenlik için:** Her hesabın anıları ve fotoğrafları yalnız o hesaba görünür; başka bir hesabın verisi okunamaz, değiştirilemez ve silinemez.
+- **Ders için:** Gerçek bir ekip yazılım sürecini uçtan uca uygulamak: katmanlı mimari ve SOLID, transaction ve gerçek veritabanıyla testler, her PR'da CI, kod incelemesi ve statik analiz.
+
+## Ekip
+
+Memory Lane dört kişilik bir ekibin ortak çalışmasıdır. Her iş bir Trello kartıyla başladı, ayrı bir dalda geliştirildi ve bir PR ile geldi; CI kurulduktan sonra main'e her birleşme CI'dan geçti ve incelemeyle onaylandı. Ekip birbirinin PR'larını satır satır okudu, bulguları yorumlarla düzeltti ve ortak demolarda hataları birlikte listeledi.
+
+## Ekran görüntüleri
+
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/images/ekranlar/01-giris.jpg" width="220" alt="Giriş ekranı"><br><b>Giriş</b></td>
+    <td align="center" width="33%"><img src="docs/images/ekranlar/09-kayit.jpg" width="220" alt="Kayıt ekranı"><br><b>Kayıt</b></td>
+    <td align="center" width="33%"><img src="docs/images/ekranlar/02-anilar.jpg" width="220" alt="Anılar ekranı ve Tarihte Bugün kartı"><br><b>Anılar ve Tarihte Bugün</b></td>
+  </tr>
+  <tr>
+    <td valign="top">E-posta ve şifreyle giriş, şifreyi göster/gizle, kayıt ekranına geçiş. Oturum tokenı yalnız bellekte tutulur.</td>
+    <td valign="top">E-posta, 15–128 karakterlik şifre ve şifre tekrarıyla hesap açma; kurallar ve hatalar alanların altında gösterilir.</td>
+    <td valign="top">Yıl gruplu zaman çizelgesi, kategori filtreleri ve 20'şerli sayfalama. Üstteki kart önceki yıllarda bugüne ait anıları gösterir.</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/ekranlar/08-arama.jpg" width="220" alt="Arama sonuçları"><br><b>Arama</b></td>
+    <td align="center"><img src="docs/images/ekranlar/03-detay.jpg" width="220" alt="Anı detayı"><br><b>Anı detayı</b></td>
+    <td align="center"><img src="docs/images/ekranlar/07-ani-ekle.jpg" width="220" alt="Yeni anı formu"><br><b>Yeni anı</b></td>
+  </tr>
+  <tr>
+    <td valign="top">Başlık ve açıklamada Türkçe karakterlere duyarlı arama; kategori filtresiyle birlikte çalışır.</td>
+    <td valign="top">Fotoğraf galerisi ve tam ekran görüntüleme, kategori ve duygu rozetleri, günlük notu, konum; anıyı düzenleme ve silme.</td>
+    <td valign="top">Başlık, tarih, not, kategori, duygu, haritadan konum ve en fazla 5 fotoğraf. Bağlantı koparsa yazılanlar korunur, tekrar denemek çift kayıt oluşturmaz.</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/ekranlar/04-harita.jpg" width="220" alt="Anı haritası"><br><b>Harita</b></td>
+    <td align="center"><img src="docs/images/ekranlar/06-takvim.jpg" width="220" alt="Anı takvimi"><br><b>Anı takvimi</b></td>
+    <td align="center"><img src="docs/images/ekranlar/05-profil.jpg" width="220" alt="Profil ekranı"><br><b>Profil</b></td>
+  </tr>
+  <tr>
+    <td valign="top">MapLibre ve OpenStreetMap ile konumlu anılar. Bir noktaya dokununca fotoğraflı önizleme kartı açılır, kart detaya götürür.</td>
+    <td valign="top">Aylık takvimde anılı günler işaretlenir; bir güne dokununca o günün anıları açılır, aylar arasında oklarla geçilir.</td>
+    <td valign="top">Hesap kartı, anı sayısı ve ilk anının tarihi, oturum bilgisi, sunucu ve veritabanı durumu, çıkış.</td>
+  </tr>
+</table>
+
+Görüntülerdeki hesap ve anılar sunum için oluşturulmuş örnek verilerdir; fotoğraflar çizimdir.
 
 ## Proje yapısı
 
@@ -24,9 +71,11 @@ Mimari karar kayıtları (ADR):
 
 ## Kapsam
 
+Proje kontrollü bir ders demosu olarak geliştirilir; mağaza yayını ve herkese açık hizmet planlanmaz.
+
 Temel kapsam: kayıt, giriş, çıkış ve 24 saatlik iptal edilebilir oturum; anı oluşturma, listeleme (yıl gruplu zaman çizelgesi), detay, düzenleme ve silme; fotoğraf yükleme ve görüntüleme; Türkçe arama ve kategori filtresi; harita. Anılar ve fotoğraflar oturum sahibine bağlıdır; bir hesabın başka bir hesabın verisini okuyamaması, değiştirememesi ve silememesi ML-29 ile uygulanmıştır ve ML-31'in iki hesaplı testleriyle doğrulanır.
 
-Kapsam dışı: şifre sıfırlama, profil düzenleme, e-posta doğrulama, sosyal giriş, sesli anı, EXIF, yakındakiler, senkronizasyon ve dışa aktarma. Tarihte Bugün ve gelişmiş filtreler yalnız temel teslim tamamlanırsa ele alınır.
+Kapsam dışı: şifre sıfırlama, profil düzenleme, e-posta doğrulama, sosyal giriş, sesli anı, EXIF, yakındakiler, senkronizasyon ve dışa aktarma. Temel teslimden sonra Tarihte Bugün (ML-26) ve aylık anı takvimi de eklendi; gelişmiş filtreler kapsam dışında kaldı.
 
 Görev dağılımı: K1 hesap API'si ve anı oluşturma; K2 kayıt/giriş mobil ekranları ve fotoğraflar; K3 mobil oturum, liste, detay, düzenleme ve arama; K4 veritabanı altyapısı, sahiplik, harita, silme ve transaction.
 
