@@ -36,12 +36,16 @@
             android:textAppearance="@style/TextAppearance.MemoryLane.Label.Bold"
             android:visibility="gone" />
 
+        <!-- Half of the 16dp edge distance is padding, so the buttons' shadows fall inside this
+             layout's bounds instead of being cut square at its edges. -->
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="top|end"
-            android:layout_margin="@dimen/ml_space_md"
-            android:orientation="vertical">
+            android:layout_margin="@dimen/ml_space_sm"
+            android:clipToPadding="false"
+            android:orientation="vertical"
+            android:padding="@dimen/ml_space_sm">
 
             <com.google.android.material.floatingactionbutton.FloatingActionButton
                 android:id="@+id/map_zoom_in"
