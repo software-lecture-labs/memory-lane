@@ -12,6 +12,7 @@ import com.memorylane.backend.auth.AuthLimiter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -208,7 +209,14 @@ class TwoAccountAccessIntegrationTest {
         api.send("POST", "/api/v1/auth/logout", null, token);
         api.get("/api/v1/memories", token);
 
+        // Proof that this test reads the application's log at all: a line written through the
+        // auth package's logger, as a real warning would be, must be in the captured output.
+        // Without it a broken capture would leave the log empty and the check below would pass.
+        String marker = "log-capture-check-" + UUID.randomUUID();
+        LoggerFactory.getLogger(AuthLimiter.class).warn(marker);
+
         String log = output.getAll();
+        assertTrue(log.contains(marker), "the application log was not captured");
         for (String secret : List.of(token, a.token(), b.token(), TestApi.PASSWORD, wrongPassword)) {
             assertFalse(log.contains(secret), "a token or password was written to the log");
         }
