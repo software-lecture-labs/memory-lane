@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ML-32: certificate checks are never switched off. The released app trusts only the system's
+     certificate authorities and refuses plain HTTP. Debug builds use src/debug's copy of this file,
+     which also trusts a CA the developer installed on the device. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
