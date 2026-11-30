@@ -49,6 +49,12 @@ public class ApiErrorController implements ErrorController {
         };
     }
 
+    // Sonar S3752 (name the HTTP methods): the servlet container forwards a failed request here with
+    // its own method, so a POST, PUT or DELETE that failed must reach this mapping too; limiting the
+    // methods would bring back Boot's default error body for them (ApiErrorIntegrationTest).
+    // Sonar S6856 (bind the template variable): "${...}" is a property placeholder resolved at
+    // startup, the same path Boot's own error controller uses, not a URI template variable.
+    @SuppressWarnings({"java:S3752", "java:S6856"})
     @RequestMapping("${server.error.path:${error.path:/error}}")
     void error(HttpServletRequest request, HttpServletResponse response) throws IOException {
         int status = request.getAttribute(RequestDispatcher.ERROR_STATUS_CODE) instanceof Integer code ? code : 500;
