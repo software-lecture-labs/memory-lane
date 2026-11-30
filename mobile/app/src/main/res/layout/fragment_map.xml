@@ -137,7 +137,7 @@
                         android:importantForAccessibility="no"
                         android:scaleType="centerCrop"
                         android:src="@color/memory_pink_soft"
-                        app:shapeAppearance="@style/ShapeAppearance.MemoryLane.Cover" />
+                        app:shapeAppearance="@style/ShapeAppearance.MemoryLane.Thumb" />
 
                     <LinearLayout
                         android:layout_width="0dp"
