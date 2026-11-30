@@ -175,6 +175,8 @@
                         app:backgroundTint="@color/memory_pink_soft"
                         app:elevation="0dp"
                         app:fabSize="mini"
+                        app:hoveredFocusedTranslationZ="0dp"
+                        app:pressedTranslationZ="0dp"
                         app:tint="@color/ml_primary" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
