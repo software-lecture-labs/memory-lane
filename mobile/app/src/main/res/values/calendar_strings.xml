@@ -29,6 +29,7 @@
         <item quantity="one">%1$d anı · ilk sayfa %2$s</item>
         <item quantity="other">%1$d anı · ilk sayfa %2$s</item>
     </plurals>
+    <string name="profile_summary_truncated">%1$d+ anı</string>
     <string name="profile_summary_empty">Defterin henüz boş; ilk anını Anılar sekmesinden ekle.</string>
     <string name="profile_summary_date_pattern" translatable="false">d MMMM yyyy</string>
 </resources>

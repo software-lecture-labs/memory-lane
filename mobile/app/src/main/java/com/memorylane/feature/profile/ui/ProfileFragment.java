@@ -151,6 +151,8 @@ public class ProfileFragment extends Fragment {
     private String summary(MemoryCalendarUiState state) {
         LocalDate first = state.getFirstMemory();
         if (first == null) return getString(R.string.profile_summary_empty);
+        // A cut-off read does not reach the oldest memory, so neither its date nor an exact count is shown.
+        if (state.isTruncated()) return getString(R.string.profile_summary_truncated, state.getTotal());
         String date = DateTimeFormatter.ofPattern(getString(R.string.profile_summary_date_pattern), TURKISH)
                 .format(first);
         return getResources().getQuantityString(R.plurals.profile_summary, state.getTotal(), state.getTotal(), date);
