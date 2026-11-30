@@ -14,7 +14,7 @@ Repo iki uygulamadan oluşur: Java + XML ile yazılmış bir **Android uygulamas
 
 ## Ekip
 
-Memory Lane dört kişilik bir ekibin ortak çalışmasıdır. Her iş bir Trello kartıyla başladı, ayrı bir dalda geliştirildi ve bir PR ile geldi; main'e her birleşme CI'dan geçti ve en az bir ekip arkadaşının incelemesiyle onaylandı. Ekip birbirinin PR'larını satır satır okudu, bulguları yorumlarla düzeltti ve ortak demolarda hataları birlikte listeledi.
+Memory Lane dört kişilik bir ekibin ortak çalışmasıdır. Her iş bir Trello kartıyla başladı, ayrı bir dalda geliştirildi ve bir PR ile geldi; CI kurulduktan sonra main'e her birleşme CI'dan geçti ve incelemeyle onaylandı. Ekip birbirinin PR'larını satır satır okudu, bulguları yorumlarla düzeltti ve ortak demolarda hataları birlikte listeledi.
 
 ## Ekran görüntüleri
 
@@ -71,9 +71,11 @@ Mimari karar kayıtları (ADR):
 
 ## Kapsam
 
+Proje kontrollü bir ders demosu olarak geliştirilir; mağaza yayını ve herkese açık hizmet planlanmaz.
+
 Temel kapsam: kayıt, giriş, çıkış ve 24 saatlik iptal edilebilir oturum; anı oluşturma, listeleme (yıl gruplu zaman çizelgesi), detay, düzenleme ve silme; fotoğraf yükleme ve görüntüleme; Türkçe arama ve kategori filtresi; harita. Anılar ve fotoğraflar oturum sahibine bağlıdır; bir hesabın başka bir hesabın verisini okuyamaması, değiştirememesi ve silememesi ML-29 ile uygulanmıştır ve ML-31'in iki hesaplı testleriyle doğrulanır.
 
-Kapsam dışı: şifre sıfırlama, profil düzenleme, e-posta doğrulama, sosyal giriş, sesli anı, EXIF, yakındakiler, senkronizasyon ve dışa aktarma. Tarihte Bugün ve gelişmiş filtreler yalnız temel teslim tamamlanırsa ele alınır.
+Kapsam dışı: şifre sıfırlama, profil düzenleme, e-posta doğrulama, sosyal giriş, sesli anı, EXIF, yakındakiler, senkronizasyon ve dışa aktarma. Temel teslimden sonra Tarihte Bugün (ML-26) ve aylık anı takvimi de eklendi; gelişmiş filtreler kapsam dışında kaldı.
 
 Görev dağılımı: K1 hesap API'si ve anı oluşturma; K2 kayıt/giriş mobil ekranları ve fotoğraflar; K3 mobil oturum, liste, detay, düzenleme ve arama; K4 veritabanı altyapısı, sahiplik, harita, silme ve transaction.
 
