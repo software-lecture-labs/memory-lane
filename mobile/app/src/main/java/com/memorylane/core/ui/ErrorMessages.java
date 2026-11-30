@@ -78,8 +78,7 @@ public final class ErrorMessages {
                 return rateLimited(error);
             case "INTERNAL_ERROR":
                 return R.string.error_server;
-            case "HTTP_ERROR":
-            case "INVALID_JSON":
+            case "HTTP_ERROR", "INVALID_JSON":
                 return R.string.error_app_mismatch;
             case "INVALID_SESSION":
                 return R.string.error_session_expired;

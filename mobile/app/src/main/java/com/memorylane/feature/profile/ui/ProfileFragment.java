@@ -8,6 +8,7 @@ import android.view.ViewGroup;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.NavController;
@@ -44,6 +45,7 @@ import java.util.Locale;
  */
 public class ProfileFragment extends Fragment {
     private static final Locale TURKISH = Locale.forLanguageTag("tr-TR");
+    private static final int HTTP_SERVICE_UNAVAILABLE = 503;
 
     private FragmentProfileBinding binding;
     private AppContainer app;
@@ -192,13 +194,26 @@ public class ProfileFragment extends Fragment {
                 // Health has no "empty" result; anything that is not a success is shown as an error.
                 // The row itself becomes the retry button, with the hint as its last line.
                 ApiError error = state.getError() != null ? state.getError() : ApiError.unexpected();
-                showHealth(R.drawable.ic_status_error, getString(R.string.error_title),
+                showHealth(R.drawable.ic_status_error, getString(healthErrorTitle(error)),
                         ErrorMessages.describe(requireContext(), error));
                 binding.healthAddress.setText(R.string.profile_server_retry);
                 binding.healthAddress.setVisibility(View.VISIBLE);
                 setRetry(true);
                 break;
         }
+    }
+
+    /**
+     * The headline names what is down, so it agrees with the detail line below it. The health
+     * endpoint answers 503 only when the server runs but its database does not.
+     */
+    @StringRes
+    private static int healthErrorTitle(@NonNull ApiError error) {
+        if (error.getKind() == ApiError.Kind.NETWORK) return R.string.profile_server_unreachable;
+        if (error.getKind() == ApiError.Kind.HTTP && error.getHttpStatus() == HTTP_SERVICE_UNAVAILABLE) {
+            return R.string.profile_database_unreachable;
+        }
+        return R.string.error_title;
     }
 
     private void showHealth(@DrawableRes int icon, String status, String detail) {

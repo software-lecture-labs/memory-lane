@@ -198,7 +198,7 @@ public final class MemoryCalendarViewModel extends ViewModel {
                 .add(new CalendarNote(memory.id(), memory.title(), description, date));
     }
 
-    /** Opens on today, like a paper calendar; "on this day" points to past years' memories. */
+    /** Opens on today, like a paper calendar, with today selected. */
     private void openToday() {
         LocalDate today = LocalDate.now(clock);
         month = YearMonth.from(today);

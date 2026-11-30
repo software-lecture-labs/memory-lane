@@ -2,6 +2,7 @@ package com.memorylane.backend.photo;
 
 import com.memorylane.backend.auth.CurrentUser;
 import org.springframework.core.io.InputStreamResource;
+import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -43,14 +44,14 @@ public class PhotoController {
         var photo = uploaded.photo();
         var response = ResponseEntity.status(uploaded.replayed() ? 200 : 201)
                 .location(URI.create(photo.contentUrl()))
-                .header("Cache-Control", "no-store");
+                .cacheControl(CacheControl.noStore());
         if (uploaded.replayed()) response.header("Idempotency-Replayed", "true");
         return response.body(photo);
     }
 
     @GetMapping
     ResponseEntity<List<PhotoService.Photo>> list(@CurrentUser UUID user, @PathVariable UUID memoryId) {
-        return ResponseEntity.ok().header("Cache-Control", "no-store").body(photos.list(user, memoryId));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(photos.list(user, memoryId));
     }
 
     @GetMapping("/{photoId}/content")
@@ -60,7 +61,7 @@ public class PhotoController {
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(content.contentType()))
                 .contentLength(content.sizeBytes())
-                .header("Cache-Control", "no-store")
+                .cacheControl(CacheControl.noStore())
                 // The stored type was checked against the file's bytes; stop browsers guessing another one.
                 .header("X-Content-Type-Options", "nosniff")
                 // User-uploaded bytes: even if a crafted file is opened in a browser, it may not run

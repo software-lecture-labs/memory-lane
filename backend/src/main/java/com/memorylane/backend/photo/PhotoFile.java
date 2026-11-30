@@ -54,6 +54,24 @@ record PhotoFile(byte[] bytes, String contentType, String sha256) {
                 && Arrays.equals(bytes, 0, signature.length, signature, 0, signature.length);
     }
 
+    // A record compares and prints an array by reference; these compare the photo by content and
+    // print only its size, never the bytes themselves.
+    @Override
+    public boolean equals(Object other) {
+        return other instanceof PhotoFile file && Arrays.equals(bytes, file.bytes)
+                && contentType.equals(file.contentType) && sha256.equals(file.sha256);
+    }
+
+    @Override
+    public int hashCode() {
+        return 31 * (31 * Arrays.hashCode(bytes) + contentType.hashCode()) + sha256.hashCode();
+    }
+
+    @Override
+    public String toString() {
+        return "PhotoFile[" + contentType + ", " + bytes.length + " bytes, sha256=" + sha256 + "]";
+    }
+
     // Same digest the retry rule compares: identical key and bytes replay, different bytes conflict.
     private static String sha256(byte[] bytes) {
         try {

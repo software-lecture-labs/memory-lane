@@ -3,6 +3,7 @@ package com.memorylane.backend.memory;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.HashMap;
@@ -46,6 +47,24 @@ class MemoryInputTest {
         assertEquals(LocalDate.of(2000, 2, 29), MemoryInput.from(body, CLOCK).memoryDate());
         body.put("memoryDate", TODAY.plusDays(1).toString());
         assertRejected(body, "Anı tarihi gelecekte olamaz.");
+    }
+
+    @Test
+    void todayIsTheIstanbulCalendarDayNotTheUtcOne() {
+        // 28 Nov 21:30 UTC is already 29 Nov 00:30 in Istanbul (UTC+3): a memory dated "today" on a
+        // phone in Turkey must be accepted, although UTC still says 28 Nov (contract: Europe/Istanbul).
+        Clock afterMidnightInIstanbul = Clock.fixed(Instant.parse("2026-11-28T21:30:00Z"), ZoneOffset.UTC);
+        var body = body("Gece yarısından sonra");
+        body.put("memoryDate", "2026-11-29");
+        assertEquals(LocalDate.of(2026, 11, 29), MemoryInput.from(body, afterMidnightInIstanbul).memoryDate());
+        body.put("memoryDate", "2026-11-30");
+        assertRejected(body, "Anı tarihi gelecekte olamaz.", afterMidnightInIstanbul);
+
+        // One second before midnight in Istanbul the next day is still in the future.
+        Clock beforeMidnightInIstanbul = Clock.fixed(Instant.parse("2026-11-29T20:59:59Z"), ZoneOffset.UTC);
+        assertRejected(body, "Anı tarihi gelecekte olamaz.", beforeMidnightInIstanbul);
+        Clock midnightInIstanbul = Clock.fixed(Instant.parse("2026-11-29T21:00:00Z"), ZoneOffset.UTC);
+        assertEquals(LocalDate.of(2026, 11, 30), MemoryInput.from(body, midnightInIstanbul).memoryDate());
     }
 
     @Test
@@ -96,7 +115,11 @@ class MemoryInputTest {
     }
 
     private static void assertRejected(Map<String, Object> body, String message) {
-        var error = assertThrows(IllegalArgumentException.class, () -> MemoryInput.from(body, CLOCK));
+        assertRejected(body, message, CLOCK);
+    }
+
+    private static void assertRejected(Map<String, Object> body, String message, Clock clock) {
+        var error = assertThrows(IllegalArgumentException.class, () -> MemoryInput.from(body, clock));
         assertEquals(message, error.getMessage());
     }
 }

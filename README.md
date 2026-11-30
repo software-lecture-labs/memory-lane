@@ -119,6 +119,14 @@ copy local.properties.example local.properties   # sdk.dir ve gerekirse memoryla
 
 Android Studio'da `mobile` klasörünü açıp **Run** ile de çalıştırabilirsiniz.
 
+**Emülatörde yavaş açılış:** `installDebug` veya `adb install` ile kurulan debug sürüm önceden hazırlanmaz (`adb shell dumpsys package dexopt` çıktısında `status=run-from-apk`). Android her sınıfı ilk kullanıldığında doğruladığı için ilk açılış ve her ekranın ilk açılışı takılır; log'da "Skipped … frames" görünür. Bu kodla ilgili değildir; mağazadan veya release sürümle kurulan uygulamada doğrulama kurulumda yapılır. Kurulumdan sonra sınıfları bir kez önceden doğrulatmak yeterlidir (her yeni kurulumdan sonra tekrarlanır):
+
+```powershell
+adb shell cmd package compile -m verify -f com.memorylane
+```
+
+Pixel 7 API 34 emülatöründe aynı APK'nın soğuk açılışı (`adb shell am start -W`, `TotalTime`) bu komuttan önce 3,2–5,8 sn, sonra 1,6–2,8 sn ölçüldü. Emülatör grafikleri yazılımla çizdiği için açılış gerçek telefondan yine yavaştır.
+
 ## Mobil uygulama ve sunucu adresi
 
 | Cihaz | `memorylane.apiBaseUrl` | Not |
