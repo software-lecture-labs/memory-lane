@@ -6,6 +6,8 @@
         <item quantity="one">%d Anı</item>
         <item quantity="other">%d Anı</item>
     </plurals>
+    <!-- Counter when more memories matched than the 20 the server returns (truncated=true). -->
+    <string name="on_this_day_count_more">20+ Anı</string>
     <plurals name="on_this_day_years_ago">
         <item quantity="one">%d yıl önce</item>
         <item quantity="other">%d yıl önce</item>

@@ -43,6 +43,12 @@ public class OnThisDayLabelsTest {
     }
 
     @Test
+    public void counterShowsTwentyPlusOnlyForATruncatedAnswer() {
+        assertEquals(OnThisDayLabels.Count.MORE, OnThisDayLabels.count(true));
+        assertEquals(OnThisDayLabels.Count.EXACT, OnThisDayLabels.count(false));
+    }
+
+    @Test
     public void cardIsShownWithMemoriesAndNoFilter() {
         assertTrue(OnThisDayLabels.isShown(card(), list(null, null)));
     }

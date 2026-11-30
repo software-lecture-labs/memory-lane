@@ -15,6 +15,14 @@ final class OnThisDayLabels {
     /** The "N yıl önce" pill colours in order, repeating: butter, lavender, peach (Stitch). */
     enum Pill { BUTTER, LAVENDER, PEACH }
 
+    /** Which text the counter at the card's top right shows. */
+    enum Count {
+        /** "N Anı": every matching memory is on the card. */
+        EXACT,
+        /** "20+ Anı": the server cut the answer at its limit (contract "Tarihte Bugün"). */
+        MORE
+    }
+
     private static final DateTimeFormatter DATE =
             DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("tr-TR"));
 
@@ -40,6 +48,12 @@ final class OnThisDayLabels {
     static Pill pill(int position) {
         Pill[] pills = Pill.values();
         return pills[Math.floorMod(position, pills.length)];
+    }
+
+    /** "20+ Anı" when the answer was truncated, otherwise the exact "N Anı". */
+    @NonNull
+    static Count count(boolean truncated) {
+        return truncated ? Count.MORE : Count.EXACT;
     }
 
     /**

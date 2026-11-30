@@ -203,7 +203,7 @@ public class MemoriesFragment extends Fragment {
         OnThisDayUiState card = onThisDay.getState().getValue();
         MemoryListUiState list = viewModel.getState().getValue();
         if (card != null && list != null && OnThisDayLabels.isShown(card, list)) {
-            onThisDayAdapter.show(Objects.requireNonNull(card.getDate()), card.getMemories());
+            onThisDayAdapter.show(Objects.requireNonNull(card.getDate()), card.getMemories(), card.isTruncated());
         } else {
             onThisDayAdapter.hide();
         }

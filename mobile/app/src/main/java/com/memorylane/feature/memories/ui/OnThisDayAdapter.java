@@ -1,5 +1,6 @@
 package com.memorylane.feature.memories.ui;
 
+import android.content.res.Resources;
 import android.graphics.Rect;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -26,21 +27,26 @@ final class OnThisDayAdapter extends RecyclerView.Adapter<OnThisDayAdapter.Holde
     private final OnThisDayMemoryAdapter memories;
     @Nullable private LocalDate day;
     private int count;
+    private boolean truncated;
 
     OnThisDayAdapter(@NonNull OnThisDayMemoryAdapter memories) {
         this.memories = memories;
     }
 
-    /** Shows the card for {@code newDay} with these memories (nearest year first). */
-    void show(@NonNull LocalDate newDay, @NonNull List<MemoryApi.Memory> shown) {
+    /**
+     * Shows the card for {@code newDay} with these memories (nearest year first);
+     * {@code moreMatched} is the answer's {@code truncated} and turns the counter into "20+ Anı".
+     */
+    void show(@NonNull LocalDate newDay, @NonNull List<MemoryApi.Memory> shown, boolean moreMatched) {
         boolean wasShown = day != null;
+        boolean counterChanged = count != shown.size() || truncated != moreMatched;
         day = newDay;
+        count = shown.size();
+        truncated = moreMatched;
         memories.submit(newDay, shown);
         if (!wasShown) {
-            count = shown.size();
             notifyItemInserted(0);
-        } else if (count != shown.size()) {
-            count = shown.size();
+        } else if (counterChanged) {
             notifyItemChanged(0);
         }
     }
@@ -50,6 +56,7 @@ final class OnThisDayAdapter extends RecyclerView.Adapter<OnThisDayAdapter.Holde
         if (day == null) return;
         day = null;
         count = 0;
+        truncated = false;
         notifyItemRemoved(0);
     }
 
@@ -75,8 +82,10 @@ final class OnThisDayAdapter extends RecyclerView.Adapter<OnThisDayAdapter.Holde
         // The memories adapter is shared, so only the card on screen holds it (see onViewRecycled).
         RecyclerView row = holder.binding.onThisDayMemories;
         if (row.getAdapter() == null) row.setAdapter(memories);
-        holder.binding.onThisDayCount.setText(holder.binding.getRoot().getResources()
-                .getQuantityString(R.plurals.on_this_day_count, count, count));
+        Resources resources = holder.binding.getRoot().getResources();
+        holder.binding.onThisDayCount.setText(OnThisDayLabels.count(truncated) == OnThisDayLabels.Count.MORE
+                ? resources.getString(R.string.on_this_day_count_more)
+                : resources.getQuantityString(R.plurals.on_this_day_count, count, count));
     }
 
     /**
