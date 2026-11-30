@@ -123,6 +123,8 @@ Android Studio'da `mobile` klasörünü açıp **Run** ile de çalıştırabilir
 
 ```powershell
 adb shell cmd package compile -m verify -f com.memorylane
+# adb PATH'te değilse tam yoluyla:
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" shell cmd package compile -m verify -f com.memorylane
 ```
 
 Pixel 7 API 34 emülatöründe aynı APK'nın soğuk açılışı (`adb shell am start -W`, `TotalTime`) bu komuttan önce 3,2–5,8 sn, sonra 1,6–2,8 sn ölçüldü. Emülatör grafikleri yazılımla çizdiği için açılış gerçek telefondan yine yavaştır.
