@@ -45,7 +45,7 @@ Kritik hata bulunmadı: senaryonun hiçbir adımı engellenmedi, veri kaybı ve 
 | Sıra | Kusur | Önem | Sahip |
 | --- | --- | --- | --- |
 | 1 | Türkiye'de 00:00–03:00 arasında bugünün tarihiyle anı oluşturma ve düzenleme "Anı tarihi gelecekte olamaz." ile reddediliyor: backend bugünü sözleşmedeki `Europe/Istanbul` yerine UTC'ye göre hesaplıyor. 29.11.2026 00:23'te main'de canlı olarak görüldü. Düzeltme: `fix/ani-tarihi-istanbul-gunu`. | Orta | K1 Yağmur (anı oluşturma) |
-| 2 | Silme panelindeki 64dp kapak fotoğrafı yaprak biçiminde kırpılıyor: liste kartları için yazılmış 40dp köşe yarıçapı, yarısı 32dp olan görünüme uygulanıyor. | Düşük | K4 Esma (ML-13 mobil) |
+| 2 | Silme panelindeki 64dp kapak fotoğrafı yaprak biçiminde kırpılıyor: liste kartları için yazılmış 40dp köşe yarıçapı, yarısı 32dp olan görünüme uygulanıyor. Haritadaki 72dp önizleme kapağında da aynı durum vardı. Düzeltme: #78 (küçük görseller için 16dp köşeli ayrı şekil). | Düşük | K4 Esma (ML-13 mobil) |
 | 3 | Listenin sonundaki "Geçmişin güzellikleri burada korunuyor" yazısı "Anı Ekle" düğmesi ve alt menünün altında kalıyor; listenin altında boşluk yok. | Düşük | K3 Dilan (liste ekranı) |
 | 4 | Haritada MapLibre bilgi simgesi logonun üstüne biniyor; yakınlaştırma düğmelerinin ve önizleme kartındaki ok düğmesinin gölgesi köşeli kesiliyor. | Düşük | K4 Esma (ML-16) |
 | 5 | Veritabanı kapalıyken profil yalnız "Sunucu hazır değil" diyor; liste ve harita aynı durumu daha açık anlatıyor. | Düşük | K2 Ayşe (profil ekranı) |
