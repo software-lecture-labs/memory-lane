@@ -6,5 +6,8 @@
     <dimen name="map_card_cover">72dp</dimen>
     <!-- Map logo and OpenStreetMap attribution sit below the memory count chip. -->
     <dimen name="map_attribution_top">60dp</dimen>
+    <!-- The logo starts after the attribution's info button (about 24dp) and a gap, so the two
+         never overlap; a fixed offset from the start did not fit the logo's width. -->
+    <dimen name="map_logo_after_attribution">32dp</dimen>
     <dimen name="map_notice_top">64dp</dimen>
 </resources>

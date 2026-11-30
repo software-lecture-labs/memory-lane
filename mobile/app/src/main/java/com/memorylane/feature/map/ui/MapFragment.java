@@ -129,13 +129,16 @@ public class MapFragment extends Fragment {
         ui.setRotateGesturesEnabled(false);
         ui.setTiltGesturesEnabled(false);
         ui.setCompassEnabled(false);
-        // The OpenStreetMap attribution must stay visible; the card covers the bottom edge.
+        // The OpenStreetMap attribution must stay visible; the card covers the bottom edge. Its
+        // info button comes first and the logo after it: the button has a known small size, the
+        // logo's width does not, so placing the button after the logo made them overlap.
         int margin = getResources().getDimensionPixelSize(R.dimen.ml_space_md);
         int belowCount = getResources().getDimensionPixelSize(R.dimen.map_attribution_top);
-        ui.setLogoGravity(Gravity.TOP | Gravity.START);
-        ui.setLogoMargins(margin, belowCount, 0, 0);
+        int afterAttribution = getResources().getDimensionPixelSize(R.dimen.map_logo_after_attribution);
         ui.setAttributionGravity(Gravity.TOP | Gravity.START);
-        ui.setAttributionMargins(margin * 6, belowCount, 0, 0);
+        ui.setAttributionMargins(margin, belowCount, 0, 0);
+        ui.setLogoGravity(Gravity.TOP | Gravity.START);
+        ui.setLogoMargins(margin + afterAttribution, belowCount, 0, 0);
         loaded.addOnMapClickListener(tapListener);
         loaded.setStyle(new Style.Builder().fromUri(BuildConfig.MAP_STYLE_URL), loadedStyle -> {
             if (binding == null) return;
